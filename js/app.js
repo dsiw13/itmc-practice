@@ -179,7 +179,7 @@
         ${[1, 2, 3, 4].map((k) => { const p = ITMC.PARTS[k]; return `<tr><td>${p.name} (${p.range})</td><td>${p.type}</td><td>+${fmt(p.right)}</td><td>${fmt(p.wrong)}</td><td>${p.blank ? '+' + fmt(p.blank) : '0'}</td></tr>`; }).join('')}
         </tbody></table>
         <ul class="key"><li>29 questions + 1 bonus question, maximum 175 points.</li><li>Every question has a <b>✎ Scratch</b> button that opens a scratch area (use Apple Pencil on iPad).</li><li>In Parts 1–2 only guess if you can rule out at least 2 options. Attempt the bonus only when sure (a wrong answer costs 7 points).</li></ul>
-        <p><label class="namefield"><b>Student name</b> <span class="req">(required)</span><input id="sname" type="text" maxlength="60" autocomplete="name" placeholder="Type the student's name" value="${esc(S.studentName || '')}" ${ITMC.auth.session() && store.enabled() ? 'readonly' : ''}></label><span class="err" id="nerr" hidden>Please enter the student's name before starting.</span></p>
+        <p><label class="namefield"><b>Student name</b> <span class="req">(required)</span><input id="sname" type="text" maxlength="60" autocomplete="name" placeholder="Type the student's name" value="${esc(store.enabled() && ITMC.auth.session() ? ITMC.auth.session().username : S.studentName || '')}" ${ITMC.auth.session() && store.enabled() ? 'readonly' : ''}></label><span class="err" id="nerr" hidden>Please enter the student's name before starting.</span></p>
         <label class="inline"><input type="checkbox" id="timed" checked> Timed: ${ITMC.EXAM_MINUTES} minutes (auto-submits when time is up)</label>
         <p><button class="btn primary big" id="go">▶ Start the exam</button></p></section>`;
     $app.querySelector('#go').addEventListener('click', async () => {
