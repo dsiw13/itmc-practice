@@ -1,0 +1,185 @@
+/* Question builder, exam blueprints, practice sets, scoring */
+(function (g) {
+  const ITMC = (g.ITMC = g.ITMC || {});
+  const L = 'ABCD';
+
+  /* Scoring per ITMC 2024–2027 structure (max 175) */
+  ITMC.PARTS = {
+    1: { name: 'Part 1', range: 'questions 1–12', type: 'Multiple choice', right: 4, wrong: 0, blank: 1 },
+    2: { name: 'Part 2', range: 'questions 13–24', type: 'Multiple choice', right: 6, wrong: 0, blank: 1.5 },
+    3: { name: 'Part 3', range: 'questions 25–29', type: 'Fill-in answer', right: 7, wrong: 0, blank: 0 },
+    4: { name: 'Bonus', range: 'question 30', type: 'Fill-in answer', right: 20, wrong: -7, blank: 0 },
+  };
+  ITMC.MAX_SCORE = 175;
+  ITMC.EXAM_MINUTES = 90;
+  ITMC.MEDALS = [[108.5, 'Gold'], [93, 'Silver'], [77.5, 'Bronze'], [62, 'Merit']];
+
+  function numDistract(n, r) {
+    const cand = [n + 1, n - 1, n + 2, n - 2, n + 10, n - 10, n + 5, n - 5, n * 2, Math.round(n / 2), n + 3, n - 3, n + 11, n - 11, n + 100, n - 100];
+    const ok = cand.filter((x) => x !== n && Number.isInteger(x) && (n === 0 ? x >= 0 : x >= 1));
+    return r.shuffle(Array.from(new Set(ok)));
+  }
+
+  ITMC.makeQuestion = function (gen, r, lv, type) {
+    const o = gen.fn(r, lv);
+    const ans = String(o.ans);
+    const q = { gen: gen.id, topic: gen.topic, lv, text: o.text, svg: o.svg || '', explain: o.explain || '', ans, type };
+    if (type === 'mc') {
+      let ds;
+      if (o.distract) ds = o.distract.map(String);
+      else if (/^-?\d+$/.test(ans)) ds = numDistract(Number(ans), r).map(String);
+      else ds = [];
+      ds = Array.from(new Set(ds.filter((x) => x !== ans))).slice(0, 3);
+      let opts = [ans].concat(ds);
+      if (opts.every((x) => /^-?\d+$/.test(x))) opts.sort((a, b) => Number(a) - Number(b));
+      else opts = r.shuffle(opts);
+      q.options = opts;
+    } else {
+      q.hint = o.hint || 'Type your answer';
+    }
+    return q;
+  };
+
+  const pickGen = (r, topic, lv, used, needFill) => {
+    let pool = ITMC.gensFor(topic).filter((x) => (!needFill || x.fillOk !== false) && (x.minLv || 1) <= lv);
+    if (!pool.length) pool = ITMC.gensFor(topic);
+    const fresh = pool.filter((x) => !used.has(x.id));
+    return r.pick(fresh.length ? fresh : pool);
+  };
+
+  const BLUEPRINTS = {
+    diag: {
+      p1: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 5],
+      p2: [2, 3, 4, 5, 6, 7, 8, 9, 10, 5, 6, 7],
+      p3: [4, 5, 6, 7, 8],
+      p4: [11],
+    },
+  };
+
+  ITMC.buildExam = function (seed, bp) {
+    const r = ITMC.rng(seed);
+    const plan = bp ? BLUEPRINTS[bp] : {
+      p1: r.shuffle([1, 1, 2, 3, 9, 10, 5, 6, 4, 7, 8, 3]),
+      p2: r.shuffle([2, 4, 5, 5, 6, 6, 7, 7, 8, 8, 3, 4]),
+      p3: r.shuffle([2, 4, 5, 6, 7, 8, 3]).slice(0, 5),
+      p4: [11],
+    };
+    const qs = [];
+    const seen = new Set();
+    [[1, plan.p1], [2, plan.p2], [3, plan.p3], [4, plan.p4]].forEach(([part, topics]) => {
+      const used = new Set();
+      topics.forEach((t) => {
+        const fill = part >= 3;
+        const lv = part === 1 ? 1 : part === 2 ? 2 : 3;
+        let q = null;
+        for (let tries = 0; tries < 12; tries++) {
+          const gen = pickGen(r, t, part === 1 ? 1 : lv, used, fill);
+          const cand = ITMC.makeQuestion(gen, r, lv, fill ? 'fill' : 'mc');
+          if (!seen.has(cand.text)) { q = cand; used.add(gen.id); break; }
+        }
+        if (!q) q = ITMC.makeQuestion(pickGen(r, t, lv, used, fill), r, lv, fill ? 'fill' : 'mc');
+        seen.add(q.text);
+        q.part = part;
+        q.no = qs.length + 1;
+        q.id = `s${seed}-q${q.no}`;
+        qs.push(q);
+      });
+    });
+    return qs;
+  };
+
+  ITMC.EXAMS = [
+    { id: 'diag', title: 'Diagnostic test', desc: 'Covers all 11 topics in the real 29 + 1 bonus structure. Take it first to find out where the strengths and weak spots are.', seed: 2026, bp: 'diag' },
+    { id: 'mock1', title: 'Mock exam 1', desc: 'Full 90-minute practice paper.', seed: 101 },
+    { id: 'mock2', title: 'Mock exam 2', desc: 'Full 90-minute practice paper.', seed: 202 },
+    { id: 'mock3', title: 'Mock exam 3', desc: 'Full 90-minute practice paper.', seed: 303 },
+    { id: 'mock4', title: 'Mock exam 4', desc: 'Full 90-minute practice paper.', seed: 404 },
+    { id: 'mock5', title: 'Mock exam 5', desc: 'Full 90-minute practice paper.', seed: 505 },
+    { id: 'mock6', title: 'Mock exam 6', desc: 'Full 90-minute practice paper.', seed: 606 },
+  ];
+  ITMC.getExam = (id) => ITMC.EXAMS.find((e) => e.id === id);
+  ITMC.questionsOf = (exam) => ITMC.buildExam(exam.seed, exam.bp);
+
+  /* Practice set for a topic: cycles generators with rising difficulty */
+  ITMC.practiceSet = function (topic, round, n) {
+    const r = ITMC.rng(topic * 7919 + round * 104729 + 17);
+    const gens = r.shuffle(ITMC.gensFor(topic));
+    const out = [];
+    for (let i = 0; i < (n || 8); i++) {
+      const gen = gens[i % gens.length];
+      const lv = [1, 2, 3][Math.floor(i / gens.length) % 3] === undefined ? 1 : Math.min(3, 1 + Math.floor((i * 3) / (n || 8)));
+      const eff = Math.max(lv, gen.minLv || 1);
+      const fill = eff >= 3 && gen.fillOk !== false;
+      const q = ITMC.makeQuestion(gen, r, eff, fill ? 'fill' : 'mc');
+      q.id = `p${topic}-${round}-${i}`; q.no = i + 1; q.part = 0;
+      out.push(q);
+    }
+    return out;
+  };
+
+  ITMC.isCorrect = function (q, v) {
+    if (v === undefined || v === null || v === '') return false;
+    const norm = (s) => String(s).trim().toLowerCase().replace(/\s+/g, '');
+    if (q.type === 'mc') return q.options[v] === q.ans;
+    return norm(v) === norm(q.ans);
+  };
+  ITMC.isBlank = (v) => v === undefined || v === null || v === '';
+
+  ITMC.scoreExam = function (qs, answers) {
+    let total = 0;
+    const parts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    const byTopic = {};
+    qs.forEach((q) => {
+      const rule = ITMC.PARTS[q.part], v = answers[q.id];
+      const bt = (byTopic[q.topic] = byTopic[q.topic] || { ok: 0, n: 0 });
+      bt.n++;
+      let pts;
+      if (ITMC.isBlank(v)) pts = rule.blank;
+      else if (ITMC.isCorrect(q, v)) { pts = rule.right; bt.ok++; }
+      else pts = rule.wrong;
+      parts[q.part] += pts; total += pts;
+    });
+    return { total, parts, byTopic };
+  };
+
+  /* Published National Round cut-offs (source: CodeMath summary of organiser results; the
+     organiser has used the same scale for 2025 and 2026; earlier seasons are not available). */
+  ITMC.PAST_CUTOFFS = [
+    { year: 2025, gold: 108.5, silver: 93, bronze: 77.5, merit: 62, top4: 171 },
+    { year: 2026, gold: 108.5, silver: 93, bronze: 77.5, merit: 62, top4: 169 },
+  ];
+  ITMC.AWARDS = [['Gold', 'gold'], ['Silver', 'silver'], ['Bronze', 'bronze'], ['Merit', 'merit']];
+
+  /* points earned for one question */
+  ITMC.qResult = function (q, v) {
+    const rule = ITMC.PARTS[q.part];
+    if (ITMC.isBlank(v)) return { status: 'blank', pts: rule.blank, max: rule.right };
+    if (ITMC.isCorrect(q, v)) return { status: 'correct', pts: rule.right, max: rule.right };
+    return { status: 'wrong', pts: rule.wrong, max: rule.right };
+  };
+  ITMC.showAnswer = function (q, v) {
+    if (ITMC.isBlank(v)) return '— (blank)';
+    return q.type === 'mc' ? `${L[v]}. ${q.options[v]}` : String(v);
+  };
+  ITMC.showCorrect = function (q) {
+    return q.type === 'mc' ? `${L[q.options.indexOf(q.ans)]}. ${q.ans}` : q.ans;
+  };
+
+  /* Rough chance of reaching each cut-off on exam day, from the student's recent full-paper scores.
+     Normal model: mean of the last 5 scores, spread = max(sample sd, 10 points). */
+  const erf = (x) => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const cdf = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
+  ITMC.medalChance = function (scores) {
+    const xs = scores.slice(-5);
+    if (!xs.length) return null;
+    const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const sd0 = xs.length > 1 ? Math.sqrt(xs.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (xs.length - 1)) : 0;
+    const sd = Math.max(sd0, 10);
+    const cut = ITMC.PAST_CUTOFFS[ITMC.PAST_CUTOFFS.length - 1];
+    return {
+      n: xs.length, mean, sd,
+      rows: ITMC.AWARDS.map(([name, k]) => ({ name, cut: cut[k], p: 1 - cdf((cut[k] - mean) / sd) })),
+      confidence: xs.length >= 4 ? 'moderate' : xs.length >= 2 ? 'low' : 'very low',
+    };
+  };
+})(globalThis);
