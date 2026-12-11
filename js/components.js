@@ -106,7 +106,7 @@
           <span class="q-topic">${esc(ITMC.TOPICS.find((t) => t.id === q.topic).name)}</span>
           <button type="button" class="btn-scratch" aria-expanded="false">✎ Scratch</button>
         </div>
-        <p class="q-prompt">${esc(q.text)}</p>
+        <p class="q-prompt">${this.mode === 'exam' ? esc(q.text) : ITMC.highlight(q.text)}</p>
         ${q.svg ? `<div class="q-fig">${q.svg}</div>` : ''}
         <div class="q-answer"></div>
         <div class="q-actions"></div>
@@ -165,4 +165,30 @@
     }
   }
   customElements.define('itmc-question', ItmcQuestion);
+
+  /* tap / click / keyboard-focus a highlighted word -> pop-up with its explanation */
+  let pop = null, popFor = null;
+  const hidePop = () => { if (pop) { pop.remove(); pop = null; popFor = null; } };
+  function showPop(btn) {
+    if (popFor === btn) return;
+    hidePop();
+    const [term, def, ex] = ITMC.GLOSSARY[Number(btn.dataset.g)];
+    pop = document.createElement('div');
+    pop.className = 'term-pop'; pop.setAttribute('role', 'tooltip');
+    pop.innerHTML = `<b>${esc(term)}</b><div>${esc(def)}</div><em>“${esc(ex)}”</em>`;
+    document.body.appendChild(pop); popFor = btn;
+    const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    let left = Math.min(Math.max(8, r.left + r.width / 2 - pw / 2), window.innerWidth - pw - 8);
+    let top = r.bottom + 8;
+    if (top + ph > window.innerHeight - 8 && r.top - ph - 8 > 8) top = r.top - ph - 8;
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.term');
+    if (b) { popFor === b ? hidePop() : showPop(b); } else hidePop();
+  });
+  document.addEventListener('focusin', (e) => { const b = e.target.closest && e.target.closest('.term'); if (b) showPop(b); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hidePop(); });
+  window.addEventListener('scroll', hidePop, { passive: true });
+  window.addEventListener('hashchange', hidePop);
 })();

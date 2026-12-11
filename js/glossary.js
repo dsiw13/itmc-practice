@@ -84,4 +84,41 @@
     ['kilometre / hour', 'Ki-lô-mét / giờ: 1 km = 1000 m; 1 giờ = 60 phút.', 'The bus travels at 40 kilometres per hour.'],
     ['bar chart', 'Biểu đồ cột: biểu đồ dùng các cột cao thấp khác nhau để biểu diễn số lượng.', 'The bar chart shows the favourite fruit of a class.'],
   ];
+
+  /* ---- find glossary terms inside a question so they can be tapped for an explanation ---- */
+  const STOP = new Set(['after', 'hour', 'per', 'a.m.', 'p.m.']);
+  const ALIAS = { 'telling the truth': 'tells the truth / lies', 'tell the truth': 'tells the truth / lies', lying: 'tells the truth / lies', lies: 'tells the truth / lies', divisible: 'divisible by', 'twice as': 'twice / three times as many', 'three times as': 'twice / three times as many', 'times as many': 'twice / three times as many', 'worst case': 'to be sure', 'divided by': 'divisor' };
+  let index = null;
+  function build() {
+    const map = {}; // variant (lower case) -> glossary index
+    ITMC.GLOSSARY.forEach(([term], i) => {
+      term.split(' / ').forEach((part) => {
+        const m = part.match(/^(.*?)\s*\((.*)\)\s*$/);
+        (m ? [m[1], m[2]] : [part]).forEach((v) => {
+          v = v.trim().toLowerCase();
+          if (v.length >= 3 && !STOP.has(v) && !(v in map)) map[v] = i;
+        });
+      });
+    });
+    Object.entries(ALIAS).forEach(([v, t]) => { const i = ITMC.GLOSSARY.findIndex((x) => x[0] === t); if (i >= 0) map[v] = i; });
+    const alts = Object.keys(map).sort((a, b) => b.length - a.length).map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    index = { map, re: new RegExp('(^|[^A-Za-z])(' + alts.join('|') + ')(?:s|es)?(?![A-Za-z])', 'gi') };
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  /* returns HTML: plain text with the first occurrence of each glossary term wrapped in a focusable button */
+  ITMC.highlight = function (text) {
+    if (!index) build();
+    const seen = new Set();
+    let out = '', last = 0, m;
+    index.re.lastIndex = 0;
+    while ((m = index.re.exec(text))) {
+      const start = m.index + m[1].length, word = text.slice(start, m.index + m[0].length);
+      const gi = index.map[m[2].toLowerCase()];
+      if (gi === undefined || seen.has(gi)) continue;
+      seen.add(gi);
+      out += esc(text.slice(last, start)) + `<button type="button" class="term" data-g="${gi}">${esc(word)}</button>`;
+      last = start + word.length;
+    }
+    return out + esc(text.slice(last));
+  };
 })(globalThis);

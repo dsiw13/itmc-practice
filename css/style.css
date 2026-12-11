@@ -122,3 +122,9 @@ scratch-pad{display:block;border:2px solid #e0b800;border-radius:12px;background
 .namefield{display:grid;gap:6px;max-width:420px}.namefield .req{color:var(--low);font-size:.85rem}
 .namefield input{min-height:50px;font:inherit;font-size:1.1rem;padding:8px 14px;border-radius:12px;border:2px solid #b6bbd6}.namefield input:focus{outline:none;border-color:var(--brand)}
 .err{color:var(--low);font-weight:600}
+
+/* tappable vocabulary words inside questions */
+.term{all:unset;display:inline;cursor:pointer;border-bottom:2px dotted var(--brand);background:#eef0ff;border-radius:4px;padding:0 2px;color:inherit;font:inherit;font-weight:inherit;font-style:inherit}
+.term:hover,.term:focus-visible{background:#dfe3ff;outline:2px solid var(--brand);outline-offset:1px}
+.term-pop{position:fixed;z-index:60;max-width:min(340px,calc(100vw - 16px));background:#1b1f3b;color:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 8px 24px rgba(20,30,80,.3);font-style:normal;font-weight:400;font-size:.95rem;line-height:1.45}
+.term-pop b{display:block;color:#ffd666;margin-bottom:2px}.term-pop em{display:block;margin-top:6px;color:#b9c0ff}
