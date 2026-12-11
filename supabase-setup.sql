@@ -78,8 +78,8 @@ begin
   if not found then perform pg_sleep(0.6); return jsonb_build_object('error', 'invalid_credentials'); end if;
   if a.locked_until is not null and a.locked_until > now() then return jsonb_build_object('error', 'locked'); end if;
   if a.pass_hash <> crypt(p_password, a.pass_hash) then
-    update public.accounts set failed = case when failed + 1 >= 5 then 0 else failed + 1 end,
-           locked_until = case when failed + 1 >= 5 then now() + interval '10 minutes' else locked_until end
+    update public.accounts set failed = case when failed + 1 >= 10 then 0 else failed + 1 end,
+           locked_until = case when failed + 1 >= 10 then now() + interval '10 minutes' else locked_until end
      where username = a.username;
     perform pg_sleep(0.6);
     return jsonb_build_object('error', 'invalid_credentials');
