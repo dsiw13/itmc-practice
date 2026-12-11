@@ -260,7 +260,7 @@
         <p><a class="btn" href="#/exam/${exam.id}">Retake this paper</a> <a class="btn" href="#/topics">Revise topics</a></p></section>
       ${medalSection(at)}
       <section class="card"><h2>Question-by-question</h2><div class="tbl-wrap"><table class="rules qtable"><thead><tr><th>#</th><th>Topic</th><th>Your answer</th><th>Correct answer</th><th>Result</th><th>Score</th></tr></thead><tbody>${qs.map((q) => { const v = at.answers[q.id], r = ITMC.qResult(q, v); return `<tr class="r-${r.status}"><td>${q.no}</td><td>${esc(topicName(q.topic))}</td><td>${esc(ITMC.showAnswer(q, v))}</td><td>${esc(ITMC.showCorrect(q))}</td><td>${r.status === 'correct' ? '✅ Correct' : r.status === 'wrong' ? '❌ Wrong' : '⚪ Blank'}</td><td>${r.pts > 0 ? '+' : ''}${fmt(r.pts)} / ${r.max}</td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="5"><b>Overall score</b></td><td><b>${fmt(at.score)} / ${ITMC.MAX_SCORE}</b></td></tr></tfoot></table></div>${breakdown(qs, at)}</section>
-      <div class="row"><h2>Review your answers</h2><label class="inline"><input type="checkbox" id="onlybad" checked> Show only wrong/blank (${bad.length})</label></div>
+      <div class="row"><h2>Review your answers</h2><label class="inline"><input type="checkbox" id="onlybad"> Show only wrong/blank (${bad.length})</label></div>
       <div id="qs"></div>`;
     const box = $app.querySelector('#qs');
     const draw = () => {
