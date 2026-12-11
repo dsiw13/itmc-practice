@@ -1,7 +1,9 @@
 /* Portal: routing + pages. State is kept in localStorage (progress survives a refresh). */
 (function () {
   const $app = document.getElementById('app');
-  const KEY = 'itmc.v1';
+  const sess0 = ITMC.store.enabled() ? ITMC.auth.session() : null;
+  const KEY = sess0 ? 'itmc.v1.' + sess0.username : 'itmc.v1';
+  if (sess0 && !localStorage.getItem(KEY) && localStorage.getItem('itmc.v1')) localStorage.setItem(KEY, localStorage.getItem('itmc.v1')); // first login on this device keeps old progress
   const EXAM_DAY = new Date(2026, 11, 20);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let S;
@@ -177,7 +179,7 @@
         ${[1, 2, 3, 4].map((k) => { const p = ITMC.PARTS[k]; return `<tr><td>${p.name} (${p.range})</td><td>${p.type}</td><td>+${fmt(p.right)}</td><td>${fmt(p.wrong)}</td><td>${p.blank ? '+' + fmt(p.blank) : '0'}</td></tr>`; }).join('')}
         </tbody></table>
         <ul class="key"><li>29 questions + 1 bonus question, maximum 175 points.</li><li>Every question has a <b>✎ Scratch</b> button that opens a scratch area (use Apple Pencil on iPad).</li><li>In Parts 1–2 only guess if you can rule out at least 2 options. Attempt the bonus only when sure (a wrong answer costs 7 points).</li></ul>
-        <p><label class="namefield"><b>Student name</b> <span class="req">(required)</span><input id="sname" type="text" maxlength="60" autocomplete="name" placeholder="Type the student's name" value="${esc(S.studentName || '')}"></label><span class="err" id="nerr" hidden>Please enter the student's name before starting.</span></p>
+        <p><label class="namefield"><b>Student name</b> <span class="req">(required)</span><input id="sname" type="text" maxlength="60" autocomplete="name" placeholder="Type the student's name" value="${esc(S.studentName || '')}" ${ITMC.auth.session() && store.enabled() ? 'readonly' : ''}></label><span class="err" id="nerr" hidden>Please enter the student's name before starting.</span></p>
         <label class="inline"><input type="checkbox" id="timed" checked> Timed: ${ITMC.EXAM_MINUTES} minutes (auto-submits when time is up)</label>
         <p><button class="btn primary big" id="go">▶ Start the exam</button></p></section>`;
     $app.querySelector('#go').addEventListener('click', async () => {
@@ -272,15 +274,16 @@
   let histFilter = null; // null = default (current student), '' = everyone
   async function pageHistory() {
     if (store.enabled()) { $app.innerHTML = '<p class="card">Loading shared history…</p>'; await syncRemote(); }
-    if (histFilter === null) histFilter = ''; // global history: show everyone by default
+    const me = ITMC.auth.session(), admin = !store.enabled() || ITMC.auth.isAdmin();
+    if (histFilter === null || !admin) histFilter = admin || !me ? '' : me.username;
     const names = Array.from(new Map(S.attempts.filter((a) => a.name).map((a) => [store.key(a.name), a.name])).values()).sort((x, y) => x.localeCompare(y));
     const list = S.attempts.filter((a) => !histFilter || same(a.name, histFilter)).slice().reverse();
     const scores = histFilter ? list.slice().reverse().map((a) => a.score) : [];
     const mc = scores.length ? ITMC.medalChance(scores) : null;
     const cut = ITMC.PAST_CUTOFFS[ITMC.PAST_CUTOFFS.length - 1];
     $app.innerHTML = `<h1>Completed exams</h1>
-      <div class="row"><p class="muted">${store.enabled() ? 'Shared history – everyone using this site sees the same list.' : 'History saved in this browser only.'} ${S.attempts.length} result${S.attempts.length === 1 ? '' : 's'}.</p>
-        <label class="inline">Student <select id="hf" class="sel"><option value="">All students</option>${names.map((n) => `<option value="${esc(n)}" ${histFilter && same(n, histFilter) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
+      <div class="row"><p class="muted">${store.enabled() ? (admin ? 'All students in this space.' : 'Your results.') : 'History saved in this browser only.'} ${S.attempts.length} result${S.attempts.length === 1 ? '' : 's'}.</p>
+        ${admin ? '' : '<!--'}<label class="inline">Student <select id="hf" class="sel"><option value="">All students</option>${names.map((n) => `<option value="${esc(n)}" ${histFilter && same(n, histFilter) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${admin ? '' : '-->'}</div>
       ${list.length ? `<section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Date</th><th>Student</th><th>Paper</th><th>Score</th><th>Correct</th><th>Award level</th><th></th></tr></thead><tbody>${list.map((a) => { const lv = ITMC.AWARDS.find(([, k]) => a.score >= cut[k]); const n = Object.values(a.byTopic || {}).reduce((x, v) => x + v.ok, 0); const ex = ITMC.getExam(a.examId); return `<tr><td>${new Date(a.ts).toLocaleString('en-GB')}</td><td>${esc(a.name || '—')}</td><td>${esc(ex ? ex.title : a.examId)}</td><td><b>${fmt(a.score)}</b> / ${ITMC.MAX_SCORE}</td><td>${n} / 30</td><td>${lv ? lv[0] : '—'}</td><td><a class="btn" href="#/itmc/review/${a.id}">Review</a></td></tr>`; }).join('')}</tbody></table></div></section>
       ${mc ? `<section class="card"><h2>Chance of an award on exam day – ${esc(histFilter)}</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>Award</th><th>Cut-off</th><th>Estimated chance</th></tr></thead><tbody>${mc.rows.map((r) => `<tr><td>${r.name}</td><td>${r.cut}</td><td><div class="prob"><i style="width:${Math.round(r.p * 100)}%"></i><b>${Math.round(r.p * 100)}%</b></div></td></tr>`).join('')}</tbody></table></div><p class="muted small">From the last ${mc.n} paper${mc.n > 1 ? 's' : ''}; confidence ${mc.confidence}. Cut-offs: 2025 and 2026 national rounds.</p></section>` : '<p class="muted">Pick a student above to see their chance of an award.</p>'}` : '<p class="card">No completed exams yet. <a href="#/itmc/exam/diag">Take the diagnostic test</a>.</p>'}`;
     const sel = $app.querySelector('#hf');
@@ -328,21 +331,109 @@
   }
 
   /* ---------- router ---------- */
+  const ERR = { invalid_credentials: 'Wrong username or password.', locked: 'Too many failed attempts. Try again in 10 minutes.', weak_password: 'Password must be at least 8 characters.', wrong_password: 'Current password is wrong.', exists: 'That username already exists.', bad_username: 'Username: 3–30 characters, a–z, 0–9, dot, dash or underscore.', last_admin: 'There must be at least one admin.', cannot_delete_self: 'You cannot delete your own account.', forbidden: 'You do not have permission for that.', not_found: 'Account not found.' };
+  const errText = (e) => ERR[e.code] || ('Something went wrong: ' + e.message);
+  function pageLogin() {
+    $app.innerHTML = `<section class="card login"><h1>Sign in</h1>
+      <form id="lf"><label class="namefield"><b>Username</b><input id="lu" autocomplete="username" autocapitalize="none" required></label>
+      <label class="namefield"><b>Password</b><input id="lp" type="password" autocomplete="current-password" required></label>
+      <p class="err" id="le" hidden></p><p><button class="btn primary big" id="lb">Sign in</button></p></form></section>`;
+    $app.querySelector('#lu').focus();
+    $app.querySelector('#lf').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const b = $app.querySelector('#lb'), er = $app.querySelector('#le'); b.disabled = true; er.hidden = true;
+      try { await ITMC.auth.login($app.querySelector('#lu').value, $app.querySelector('#lp').value); if (!location.hash) location.hash = '#/'; location.reload(); }
+      catch (e) { er.textContent = errText(e); er.hidden = false; b.disabled = false; }
+    });
+  }
+  function pageAccount() {
+    const me = ITMC.auth.session();
+    $app.innerHTML = `<h1>My account</h1><section class="card login"><p>Signed in as <b>${esc(me.username)}</b> ${me.is_admin ? '(admin)' : ''}</p><h2>Change password</h2>
+      <form id="pf"><label class="namefield"><b>Current password</b><input id="po" type="password" autocomplete="current-password" required></label>
+      <label class="namefield"><b>New password</b> <span class="muted">(min. 8 characters)</span><input id="pn" type="password" autocomplete="new-password" required minlength="8"></label>
+      <p class="err" id="pe" hidden></p><p><button class="btn primary">Change password</button></p></form></section>`;
+    $app.querySelector('#pf').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const er = $app.querySelector('#pe');
+      try { await ITMC.auth.changePassword($app.querySelector('#po').value, $app.querySelector('#pn').value); er.className = 'ok'; er.textContent = 'Password changed.'; ev.target.reset(); }
+      catch (e) { er.className = 'err'; er.textContent = errText(e); }
+      er.hidden = false;
+    });
+  }
+  async function pageAdmin() {
+    if (!ITMC.auth.isAdmin()) { $app.innerHTML = '<p class="card">Admins only.</p>'; return; }
+    $app.innerHTML = '<p class="card">Loading accounts…</p>';
+    let list;
+    try { list = await store.accounts.list(); } catch (e) { $app.innerHTML = `<p class="card err">${esc(errText(e))}</p>`; return; }
+    const meName = ITMC.auth.session().username;
+    $app.innerHTML = `<h1>Accounts</h1>
+      <section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Username</th><th>Role</th><th>Allowed spaces</th><th></th></tr></thead><tbody>
+      ${list.map((a) => `<tr><td><b>${esc(a.username)}</b></td><td>${a.is_admin ? 'Admin' : 'Student'}</td><td>${a.is_admin ? 'All spaces (including future ones)' : (a.spaces.length ? a.spaces.map((x) => esc((ITMC.SPACES.find((sp) => sp.id === x) || { name: x }).name)).join(', ') : '<span class="muted">none</span>')}</td>
+        <td><button class="btn" data-edit="${esc(a.username)}">Edit</button> ${a.username === meName ? '' : `<button class="btn" data-del="${esc(a.username)}">Delete</button>`}</td></tr>`).join('')}</tbody></table></div></section>
+      <section class="card login"><h2 id="ft">Add account</h2><form id="af">
+        <label class="namefield"><b>Username</b><input id="au" autocapitalize="none" maxlength="30" required></label>
+        <label class="namefield"><b>Password</b> <span class="muted" id="ph">(min. 8 characters)</span><input id="ap" type="text" autocomplete="off"></label>
+        <p><label class="inline"><input type="checkbox" id="aa"> Admin (full access to every space, including future ones)</label></p>
+        <fieldset id="as"><legend><b>Allowed spaces</b></legend>${ITMC.SPACES.map((sp) => `<label class="inline"><input type="checkbox" value="${sp.id}"> ${sp.icon} ${esc(sp.name)}</label>`).join(' ')}</fieldset>
+        <p class="err" id="ae" hidden></p><p><button class="btn primary" id="sb">Create account</button> <button type="button" class="btn" id="cb" hidden>Cancel edit</button></p></form></section>`;
+    const f = $app.querySelector('#af'), u = f.querySelector('#au'), p = f.querySelector('#ap'), ad = f.querySelector('#aa'), fs = f.querySelector('#as'), er = f.querySelector('#ae');
+    let editing = null;
+    const boxes = () => fs.querySelectorAll('input');
+    const sync = () => boxes().forEach((b) => { b.disabled = ad.checked; });
+    ad.addEventListener('change', sync);
+    const reset = () => { editing = null; f.reset(); u.readOnly = false; $app.querySelector('#ft').textContent = 'Add account'; $app.querySelector('#sb').textContent = 'Create account'; $app.querySelector('#cb').hidden = true; $app.querySelector('#ph').textContent = '(min. 8 characters)'; p.required = true; sync(); };
+    p.required = true;
+    $app.querySelector('#cb').addEventListener('click', reset);
+    $app.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
+      const a = list.find((x) => x.username === b.dataset.edit); reset(); editing = a.username;
+      u.value = a.username; u.readOnly = true; ad.checked = a.is_admin; boxes().forEach((x) => { x.checked = a.spaces.includes(x.value); }); sync();
+      p.required = false; $app.querySelector('#ph').textContent = '(leave empty to keep the current password)';
+      $app.querySelector('#ft').textContent = 'Edit ' + a.username; $app.querySelector('#sb').textContent = 'Save changes'; $app.querySelector('#cb').hidden = false; f.scrollIntoView({ behavior: 'smooth' });
+    }));
+    $app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Delete account "' + b.dataset.del + '"? Their saved results stay in the database.')) return;
+      try { await store.accounts.remove(b.dataset.del); pageAdmin(); } catch (e) { alert(errText(e)); }
+    }));
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); er.hidden = true;
+      const spaces = Array.from(boxes()).filter((x) => x.checked).map((x) => x.value);
+      try {
+        if (editing) await store.accounts.update(editing, p.value, spaces, ad.checked); else await store.accounts.create(u.value, p.value, spaces, ad.checked);
+        pageAdmin();
+      } catch (e) { er.textContent = errText(e); er.hidden = false; }
+    });
+  }
+  function renderUserBox() {
+    const box = document.getElementById('userbox'), me = store.enabled() ? ITMC.auth.session() : null;
+    if (!box) return;
+    box.innerHTML = me ? `<span>👤 <b>${esc(me.username)}</b>${me.is_admin ? ' · admin' : ''}</span>${me.is_admin ? '<a href="#/admin">Accounts</a>' : ''}<a href="#/account">Password</a><a href="#" id="logout">Sign out</a>` : '';
+    const lo = box.querySelector('#logout');
+    if (lo) lo.addEventListener('click', async (e) => { e.preventDefault(); await ITMC.auth.logout(); location.hash = '#/'; location.reload(); });
+  }
+  let loadedSpace = null;
+
   function pageSpaces() {
     document.body.classList.add('landing');
     $app.innerHTML = `<section class="hero spaces-hero"><div><h1>Practice spaces</h1><p>Choose what you want to practise. Each space has its own exams, topics and history; all results are stored in one shared database and filtered by space.</p></div></section>
-      <div class="grid spaces">${ITMC.SPACES.map((sp) => `<a class="card topic space" href="#/${sp.id}"><div class="ti">${sp.icon}</div><div><b>${esc(sp.name)}</b><div class="muted">${esc(sp.desc)}</div></div></a>`).join('')}
+      <div class="grid spaces">${ITMC.SPACES.filter((sp) => ITMC.auth.canAccess(sp.id)).map((sp) => `<a class="card topic space" href="#/${sp.id}"><div class="ti">${sp.icon}</div><div><b>${esc(sp.name)}</b><div class="muted">${esc(sp.desc)}</div></div></a>`).join('')}
+        ${ITMC.auth.isAdmin() || !store.enabled() ? '' : ITMC.SPACES.filter((sp) => ITMC.auth.canAccess(sp.id)).length ? '' : '<p class="card">Your account has no spaces yet. Ask an admin to give you access.</p>'}
         <div class="card topic space soon"><div class="ti">➕</div><div><b>More spaces coming</b><div class="muted">New practice types will appear here.</div></div></div></div>`;
   }
   function route() {
     if (cleanup) { cleanup(); cleanup = null; }
+    renderUserBox();
     const parts = location.hash.split('/'); // '#', space, page, arg
+    if (store.enabled() && !ITMC.auth.session()) { document.body.classList.add('landing'); document.title = 'Sign in'; return pageLogin(); }
+    if (parts[1] === 'admin') { document.body.classList.add('landing'); return pageAdmin(); }
+    if (parts[1] === 'account') { document.body.classList.add('landing'); return pageAccount(); }
     const space = ITMC.SPACES.find((x) => x.id === parts[1]);
     document.body.classList.toggle('landing', !space);
     document.title = space ? space.title : 'Practice spaces';
     window.scrollTo(0, 0);
     if (!space) return pageSpaces();
+    if (!ITMC.auth.canAccess(space.id)) { document.body.classList.add('landing'); $app.innerHTML = '<p class="card err">You do not have access to this space.</p><p><a class="btn" href="#/">← Back to my spaces</a></p>'; return; }
     ITMC.currentSpace = space.id;
+    if (store.enabled() && loadedSpace !== space.id) { loadedSpace = space.id; S.attempts = []; $app.innerHTML = '<p class="card">Loading…</p>'; syncRemote().then(route); return; }
     const page = parts[2], arg = parts[3];
     document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ '': 'home', topics: 'topics', topic: 'topics', exams: 'exams', review: 'exams', glossary: 'glossary', history: 'history', exam: arg === 'diag' ? 'diag' : 'exams' }[page || ''] || 'home')));
     if (page === 'topics') pageTopics();
@@ -356,7 +447,10 @@
   }
   window.addEventListener('hashchange', route);
   (async function boot() {
-    if (store.enabled()) { $app.innerHTML = '<p class="card">Loading shared history…</p>'; await syncRemote(); }
+    if (store.enabled() && ITMC.auth.session()) {
+      $app.innerHTML = '<p class="card">Loading…</p>';
+      try { await ITMC.auth.refresh(); } catch (e) { /* offline: keep the cached session */ }
+    }
     route();
   })();
 })();

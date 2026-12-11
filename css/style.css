@@ -137,3 +137,6 @@ scratch-pad{display:block;border:2px solid #e0b800;border-radius:12px;background
 body.landing .space-name,body.landing nav{display:none}
 .grid.spaces{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .card.space{text-decoration:none;color:inherit}.card.space.soon{opacity:.55;border-style:dashed}
+
+.userbox{display:flex;gap:12px;align-items:center;font-size:.9rem;margin-left:auto}.userbox a{color:var(--brand);text-decoration:none;font-weight:600}.userbox:empty{display:none}
+.card.login{max-width:440px}.ok{color:#1a7f37;font-weight:600}fieldset#as{border:1.5px solid var(--line);border-radius:10px}

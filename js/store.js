@@ -1,43 +1,78 @@
-/* Shared exam history in Supabase (REST). Falls back to browser-only history when not configured. */
+/* Accounts + shared exam history. Talks to Supabase through server-side functions (RPC);
+   every call carries the login session token and is checked on the server. */
 (function (g) {
   const ITMC = (g.ITMC = g.ITMC || {});
   const cfg = () => ITMC.CONFIG || {};
   const enabled = () => !!(cfg().supabaseUrl && cfg().supabaseKey);
-  const hdr = (extra) => Object.assign({ apikey: cfg().supabaseKey, Authorization: 'Bearer ' + cfg().supabaseKey }, extra);
-  const url = (q) => cfg().supabaseUrl.replace(/\/+$/, '') + '/rest/v1/attempts' + (q || '');
   const key = (n) => String(n || '').trim().toLowerCase();
   const space = () => ITMC.currentSpace || 'itmc';
-  const toRow = (a) => ({ space: a.space || space(), id: a.id, exam_id: a.examId, ts: a.ts, name: a.name || '', name_key: key(a.name), score: a.score, parts: a.parts, by_topic: a.byTopic, answers: a.answers || {}, qs: a.qs || null, timed: !!a.timed, used: a.used || 0 });
-  const fromRow = (r) => Object.assign({ id: r.id, examId: r.exam_id, ts: Number(r.ts), name: r.name, score: Number(r.score), parts: r.parts, byTopic: r.by_topic, timed: r.timed, used: Number(r.used) }, r.answers ? { answers: r.answers } : {}, r.qs ? { qs: r.qs } : {});
-  async function req(u, opt) {
-    const r = await fetch(u, opt);
-    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 160));
-    return r;
+  const SKEY = 'itmc.auth';
+
+  const auth = (ITMC.auth = {
+    session() { try { return JSON.parse(localStorage.getItem(SKEY)) || null; } catch (e) { return null; } },
+    set(s) { localStorage.setItem(SKEY, JSON.stringify(s)); },
+    clear() { localStorage.removeItem(SKEY); },
+    canAccess(id) { const s = auth.session(); return !enabled() || !!(s && (s.is_admin || (s.spaces || []).includes(id))); },
+    isAdmin() { const s = auth.session(); return !!(s && s.is_admin); },
+  });
+
+  async function rpc(name, args, opt) {
+    const r = await fetch(cfg().supabaseUrl.replace(/\/+$/, '') + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { apikey: cfg().supabaseKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {}),
+    });
+    if (!r.ok) {
+      let m = '';
+      try { m = (await r.json()).message || ''; } catch (e) { /* ignore */ }
+      if (m === 'unauthorized' && !(opt && opt.quiet)) { auth.clear(); location.reload(); }
+      const err = new Error(m || 'HTTP ' + r.status); err.code = m; throw err;
+    }
+    const t = await r.text();
+    return t ? JSON.parse(t) : null;
   }
+  const tok = () => (auth.session() || {}).token || '';
+
+  /* ---- login / session ---- */
+  auth.login = async (u, p) => {
+    const r = await rpc('auth_login', { p_username: u, p_password: p });
+    if (r.error) { const e = new Error(r.error); e.code = r.error; throw e; }
+    auth.set(r);
+    return r;
+  };
+  auth.logout = async () => { try { await rpc('auth_logout', { p_token: tok() }, { quiet: true }); } catch (e) { /* ignore */ } auth.clear(); };
+  /* refresh role/spaces from the server; null when the session is no longer valid */
+  auth.refresh = async () => {
+    const s = auth.session();
+    if (!s) return null;
+    const me = await rpc('auth_me', { p_token: s.token }, { quiet: true });
+    if (!me) { auth.clear(); return null; }
+    auth.set(Object.assign({}, s, me));
+    return me;
+  };
+  auth.changePassword = (o, n) => rpc('auth_change_password', { p_token: tok(), p_old: o, p_new: n });
+
+  /* ---- account management (admin) ---- */
+  const accounts = {
+    list: () => rpc('acct_list', { p_token: tok() }),
+    create: (u, p, spaces, admin) => rpc('acct_save', { p_token: tok(), p_username: u, p_password: p, p_spaces: spaces, p_is_admin: admin, p_is_new: true }),
+    update: (u, p, spaces, admin) => rpc('acct_save', { p_token: tok(), p_username: u, p_password: p || null, p_spaces: spaces, p_is_admin: admin, p_is_new: false }),
+    remove: (u) => rpc('acct_delete', { p_token: tok(), p_username: u }),
+  };
+
+  /* ---- exam history of the current space ---- */
+  const toRow = (a) => ({ id: a.id, space: a.space || space(), exam_id: a.examId, ts: a.ts, score: a.score, parts: a.parts, by_topic: a.byTopic, answers: a.answers || {}, qs: a.qs || null, timed: !!a.timed, used: a.used || 0 });
+  const fromRow = (r) => Object.assign({ id: r.id, examId: r.exam_id, ts: Number(r.ts), name: r.name, score: Number(r.score), parts: r.parts, byTopic: r.by_topic, timed: r.timed, used: Number(r.used) }, r.answers ? { answers: r.answers } : {}, r.qs ? { qs: r.qs } : {});
   ITMC.store = {
     enabled,
     key,
-    /* light rows (no answers / questions), oldest first */
-    async list() {
-      const r = await req(url('?space=eq.' + encodeURIComponent(space()) + '&select=id,exam_id,ts,name,score,parts,by_topic,timed,used&order=ts.desc&limit=1000'), { headers: hdr() });
-      return (await r.json()).map(fromRow).reverse();
-    },
-    async get(id) {
-      const r = await req(url('?space=eq.' + encodeURIComponent(space()) + '&id=eq.' + encodeURIComponent(id) + '&select=*'), { headers: hdr() });
-      const rows = await r.json();
-      return rows.length ? fromRow(rows[0]) : null;
-    },
+    accounts,
+    async list() { return (await rpc('att_list', { p_token: tok(), p_space: space() })).map(fromRow).reverse(); },
+    async get(id) { const r = await rpc('att_get', { p_token: tok(), p_space: space(), p_id: id }); return r ? fromRow(r) : null; },
     async add(list) {
       list = [].concat(list);
-      if (!list.length) return;
-      await req(url('?on_conflict=id'), { method: 'POST', headers: hdr({ 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }), body: JSON.stringify(list.map(toRow)) });
+      if (list.length) await rpc('att_add', { p_token: tok(), p_rows: list.map(toRow) });
     },
-    /* question texts this student already had in an exam (to avoid repeats) */
-    async seen(name, examId) {
-      const r = await req(url('?space=eq.' + encodeURIComponent(space()) + '&exam_id=eq.' + encodeURIComponent(examId) + '&name_key=eq.' + encodeURIComponent(key(name)) + '&select=qs&order=ts.desc&limit=30'), { headers: hdr() });
-      const out = new Set();
-      (await r.json()).forEach((row) => (row.qs || []).forEach((q) => out.add(q.text)));
-      return out;
-    },
+    async seen(_name, examId) { return new Set(await rpc('att_seen', { p_token: tok(), p_space: space(), p_exam: examId })); },
   };
 })(globalThis);
