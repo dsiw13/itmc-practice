@@ -339,6 +339,12 @@
       <label class="namefield"><b>Password</b><input id="lp" type="password" autocomplete="current-password" required></label>
       <p class="err" id="le" hidden></p><p><button class="btn primary big" id="lb">Sign in</button></p></form></section>`;
     $app.querySelector('#lu').focus();
+    $app.querySelectorAll('#lu,#lp').forEach((el) => el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const f = $app.querySelector('#lf');
+      if (f.checkValidity()) f.requestSubmit(); else f.reportValidity();
+    }));
     $app.querySelector('#lf').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const b = $app.querySelector('#lb'), er = $app.querySelector('#le'); b.disabled = true; er.hidden = true;
