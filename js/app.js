@@ -375,7 +375,7 @@
     $app.innerHTML = `<h1>Accounts</h1>
       <section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Username</th><th>Role</th><th>Allowed spaces</th><th></th></tr></thead><tbody>
       ${list.map((a) => `<tr><td><b>${esc(a.username)}</b></td><td>${a.is_admin ? 'Admin' : 'Student'}</td><td>${a.is_admin ? 'All spaces (including future ones)' : (a.spaces.length ? a.spaces.map((x) => esc((ITMC.SPACES.find((sp) => sp.id === x) || { name: x }).name)).join(', ') : '<span class="muted">none</span>')}</td>
-        <td><button class="btn" data-edit="${esc(a.username)}">Edit</button> ${a.username === meName ? '' : `<button class="btn" data-del="${esc(a.username)}">Delete</button>`}</td></tr>`).join('')}</tbody></table></div></section>
+        <td><button class="btn" data-edit="${esc(a.username)}">Edit</button> <button class="btn" data-reset="${esc(a.username)}">Reset password</button> ${a.username === meName ? '' : `<button class="btn" data-del="${esc(a.username)}">Delete</button>`}</td></tr>`).join('')}</tbody></table></div></section>
       <section class="card login"><h2 id="ft">Add account</h2><form id="af">
         <label class="namefield"><b>Username</b><input id="au" autocapitalize="none" maxlength="30" required></label>
         <label class="namefield"><b>Password</b> <span class="muted" id="ph">(min. 8 characters)</span><input id="ap" type="text" autocomplete="off"></label>
@@ -395,6 +395,17 @@
       u.value = a.username; u.readOnly = true; ad.checked = a.is_admin; boxes().forEach((x) => { x.checked = a.spaces.includes(x.value); }); sync();
       p.required = false; $app.querySelector('#ph').textContent = '(leave empty to keep the current password)';
       $app.querySelector('#ft').textContent = 'Edit ' + a.username; $app.querySelector('#sb').textContent = 'Save changes'; $app.querySelector('#cb').hidden = false; f.scrollIntoView({ behavior: 'smooth' });
+    }));
+    $app.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
+      const a = list.find((x) => x.username === b.dataset.reset);
+      const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', rnd = crypto.getRandomValues(new Uint8Array(10));
+      const suggest = Array.from(rnd, (n) => chars[n % chars.length]).join('');
+      const pw = prompt('New password for "' + a.username + '" (min. 8 characters).\nKeep the suggested one or type your own:', suggest);
+      if (pw === null) return;
+      try {
+        await store.accounts.update(a.username, pw, a.spaces, a.is_admin);
+        alert('Password for "' + a.username + '" is now:\n\n' + pw + '\n\nThey are signed out everywhere and must sign in again. Share it with them privately.');
+      } catch (e) { alert(errText(e)); }
     }));
     $app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Delete account "' + b.dataset.del + '"? Their saved results stay in the database.')) return;
