@@ -156,13 +156,20 @@
       const nm = $app.querySelector('#sname').value.trim().replace(/\s+/g, ' ');
       if (!nm) { $app.querySelector('#nerr').hidden = false; $app.querySelector('#sname').focus(); return; }
       S.studentName = nm;
-      S.runs[exam.id] = { start: Date.now(), timed: $app.querySelector('#timed').checked, answers: {}, name: nm };
+      const run0 = { start: Date.now(), timed: $app.querySelector('#timed').checked, answers: {}, name: nm };
+      if (exam.fresh) {
+        // brand-new question list every attempt, avoiding every question already used in this exam
+        const avoid = new Set();
+        S.attempts.filter((a) => a.examId === exam.id && a.qs).forEach((a) => a.qs.forEach((q) => avoid.add(q.text)));
+        run0.qs = ITMC.questionsOf(exam, Math.floor(Math.random() * 1e9) + 1, avoid);
+      }
+      S.runs[exam.id] = run0;
       save(); pageExam(exam.id);
     });
   }
 
   function examRun(exam, run) {
-    const qs = ITMC.questionsOf(exam);
+    const qs = run.qs || ITMC.questionsOf(exam);
     const total = ITMC.EXAM_MINUTES * 60;
     $app.innerHTML = `
       <div class="run-bar"><div class="run-title">${esc(exam.title)}</div>

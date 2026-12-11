@@ -56,7 +56,7 @@
     },
   };
 
-  ITMC.buildExam = function (seed, bp) {
+  ITMC.buildExam = function (seed, bp, avoid) {
     const r = ITMC.rng(seed);
     const plan = bp ? BLUEPRINTS[bp] : {
       p1: r.shuffle([1, 1, 2, 3, 9, 10, 5, 6, 4, 7, 8, 3]),
@@ -65,14 +65,14 @@
       p4: [11],
     };
     const qs = [];
-    const seen = new Set();
+    const seen = new Set(avoid || []);
     [[1, plan.p1], [2, plan.p2], [3, plan.p3], [4, plan.p4]].forEach(([part, topics]) => {
       const used = new Set();
       topics.forEach((t) => {
         const fill = part >= 3;
         const lv = part === 1 ? 1 : part === 2 ? 2 : 3;
         let q = null;
-        for (let tries = 0; tries < 12; tries++) {
+        for (let tries = 0; tries < (avoid ? 60 : 12); tries++) {
           const gen = pickGen(r, t, part === 1 ? 1 : lv, used, fill);
           const cand = ITMC.makeQuestion(gen, r, lv, fill ? 'fill' : 'mc');
           if (!seen.has(cand.text)) { q = cand; used.add(gen.id); break; }
@@ -89,7 +89,7 @@
   };
 
   ITMC.EXAMS = [
-    { id: 'diag', title: 'Diagnostic test', desc: 'Covers all 11 topics in the real 29 + 1 bonus structure. Take it first to find out where the strengths and weak spots are.', seed: 2026, bp: 'diag' },
+    { id: 'diag', title: 'Diagnostic test', desc: 'Covers all 11 topics in the real 29 + 1 bonus structure. Every new attempt generates a brand-new set of questions, never repeating earlier attempts.', seed: 2026, bp: 'diag', fresh: true },
     { id: 'mock1', title: 'Mock exam 1', desc: 'Full 90-minute practice paper.', seed: 101 },
     { id: 'mock2', title: 'Mock exam 2', desc: 'Full 90-minute practice paper.', seed: 202 },
     { id: 'mock3', title: 'Mock exam 3', desc: 'Full 90-minute practice paper.', seed: 303 },
@@ -98,7 +98,7 @@
     { id: 'mock6', title: 'Mock exam 6', desc: 'Full 90-minute practice paper.', seed: 606 },
   ];
   ITMC.getExam = (id) => ITMC.EXAMS.find((e) => e.id === id);
-  ITMC.questionsOf = (exam) => ITMC.buildExam(exam.seed, exam.bp);
+  ITMC.questionsOf = (exam, seed, avoid) => ITMC.buildExam(seed === undefined ? exam.seed : seed, exam.bp, avoid);
 
   /* Practice set for a topic: cycles generators with rising difficulty */
   ITMC.practiceSet = function (topic, round, n) {
