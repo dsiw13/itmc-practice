@@ -137,7 +137,8 @@
   function pageExam(id) {
     const exam = ITMC.getExam(id);
     if (!exam) return (location.hash = '#/exams');
-    const run = S.runs[id];
+    let run = S.runs[id];
+    if (run && exam.fresh && !run.qs && !Object.keys(run.answers || {}).length) { delete S.runs[id]; save(); run = null; }
     if (!run) return examIntro(exam);
     examRun(exam, run);
   }
@@ -159,7 +160,7 @@
       const run0 = { start: Date.now(), timed: $app.querySelector('#timed').checked, answers: {}, name: nm };
       if (exam.fresh) {
         // brand-new question list every attempt, avoiding every question already used in this exam
-        const avoid = new Set();
+        const avoid = new Set(ITMC.questionsOf(exam).map((q) => q.text));
         S.attempts.filter((a) => a.examId === exam.id && a.qs).forEach((a) => a.qs.forEach((q) => avoid.add(q.text)));
         run0.qs = ITMC.questionsOf(exam, Math.floor(Math.random() * 1e9) + 1, avoid);
       }
