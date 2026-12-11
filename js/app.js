@@ -7,7 +7,34 @@
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
   S = Object.assign({ attempts: [], practice: {}, plan: {}, runs: {}, studentName: '' }, S);
-  const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+  const save = () => {
+    const o = Object.assign({}, S);
+    if (ITMC.store.enabled()) delete o.attempts; // shared history lives online, not in this browser
+    localStorage.setItem(KEY, JSON.stringify(o));
+  };
+  S.pending = S.pending || [];
+  const store = ITMC.store;
+  const same = (a, b) => store.key(a) === store.key(b);
+  /* attempts that belong to the current student (all attempts when no name is set yet) */
+  const mine = () => (S.studentName ? S.attempts.filter((a) => !a.name || same(a.name, S.studentName)) : S.attempts);
+  let netMsg = '';
+  const banner = document.createElement('div');
+  banner.id = 'net-banner'; banner.hidden = true;
+  document.body.insertBefore(banner, document.getElementById('app'));
+  const setNet = (m) => { netMsg = m; banner.textContent = m; banner.hidden = !m; };
+  async function syncRemote() {
+    if (!store.enabled()) return;
+    try {
+      const legacy = S.attempts.filter((a) => a.answers && a.id);          // old browser-only history -> upload once
+      const queue = legacy.concat(S.pending);
+      if (queue.length) { await store.add(queue); S.pending = []; }
+      S.attempts = await store.list();
+      setNet('');
+    } catch (e) {
+      setNet('Could not reach the shared history (' + e.message.slice(0, 60) + '). Showing what is saved on this device.');
+    }
+    save();
+  }
   let cleanup = null;
 
   const topicName = (id) => ITMC.TOPICS.find((t) => t.id === id).name;
@@ -18,7 +45,7 @@
   function strength() {
     const t = {};
     ITMC.TOPICS.forEach((x) => (t[x.id] = { ok: 0, n: 0 }));
-    S.attempts.forEach((a) => Object.entries(a.byTopic || {}).forEach(([k, v]) => { t[k].ok += v.ok; t[k].n += v.n; }));
+    mine().forEach((a) => Object.entries(a.byTopic || {}).forEach(([k, v]) => { t[k].ok += v.ok; t[k].n += v.n; }));
     Object.entries(S.practice).forEach(([k, v]) => { t[k].ok += v.ok; t[k].n += v.n; });
     return t;
   }
@@ -48,7 +75,7 @@
   /* ---------- pages ---------- */
   function pageHome() {
     const days = Math.ceil((EXAM_DAY - new Date(new Date().toDateString())) / 86400000);
-    const hasDiag = S.attempts.some((a) => a.examId === 'diag');
+    const hasDiag = mine().some((a) => a.examId === 'diag');
     const done = PLAN.filter((_, i) => S.plan[i]).length;
     const weak = ITMC.TOPICS.map((t) => [t, strength()[t.id]]).filter(([, v]) => v.n && v.ok / v.n < 0.6).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n).slice(0, 3);
     $app.innerHTML = `
@@ -109,7 +136,7 @@
   function pageExams() {
     $app.innerHTML = `<h1>Mock exams</h1><p class="muted">Each paper follows the ITMC structure: Part 1 (12 questions), Part 2 (12), Part 3 (5 fill-in) and 1 bonus. 90 minutes. Results are saved.</p>
       <div class="grid">${ITMC.EXAMS.map((e) => {
-        const at = S.attempts.filter((a) => a.examId === e.id), run = S.runs[e.id];
+        const at = mine().filter((a) => a.examId === e.id), run = S.runs[e.id];
         const best = at.length ? Math.max(...at.map((a) => a.score)) : null;
         const left = run && run.timed ? ITMC.EXAM_MINUTES * 60 - (Date.now() - run.start) / 1000 : null;
         return `<div class="card exam"><h3>${esc(e.title)}</h3><p class="muted">${esc(e.desc)}</p>
@@ -153,7 +180,7 @@
         <p><label class="namefield"><b>Student name</b> <span class="req">(required)</span><input id="sname" type="text" maxlength="60" autocomplete="name" placeholder="Type the student's name" value="${esc(S.studentName || '')}"></label><span class="err" id="nerr" hidden>Please enter the student's name before starting.</span></p>
         <label class="inline"><input type="checkbox" id="timed" checked> Timed: ${ITMC.EXAM_MINUTES} minutes (auto-submits when time is up)</label>
         <p><button class="btn primary big" id="go">▶ Start the exam</button></p></section>`;
-    $app.querySelector('#go').addEventListener('click', () => {
+    $app.querySelector('#go').addEventListener('click', async () => {
       const nm = $app.querySelector('#sname').value.trim().replace(/\s+/g, ' ');
       if (!nm) { $app.querySelector('#nerr').hidden = false; $app.querySelector('#sname').focus(); return; }
       S.studentName = nm;
@@ -161,7 +188,8 @@
       if (exam.fresh) {
         // brand-new question list every attempt, avoiding every question already used in this exam
         const avoid = new Set(ITMC.questionsOf(exam).map((q) => q.text));
-        S.attempts.filter((a) => a.examId === exam.id && a.qs).forEach((a) => a.qs.forEach((q) => avoid.add(q.text)));
+        S.attempts.filter((a) => a.examId === exam.id && a.qs && same(a.name, nm)).forEach((a) => a.qs.forEach((q) => avoid.add(q.text)));
+        if (store.enabled()) { try { (await store.seen(nm, exam.id)).forEach((t) => avoid.add(t)); } catch (e) { /* offline: fall back to local knowledge */ } }
         run0.qs = ITMC.questionsOf(exam, Math.floor(Math.random() * 1e9) + 1, avoid);
       }
       S.runs[exam.id] = run0;
@@ -192,13 +220,17 @@
       } });
     });
     updateDone();
-    const submit = (auto) => {
+    const submit = async (auto) => {
       const blanks = qs.filter((q) => ITMC.isBlank(run.answers[q.id])).length;
       if (!auto && !confirm(blanks ? `${blanks} question${blanks > 1 ? 's are' : ' is'} unanswered. Submit now?` : 'Submit the exam?')) return;
       const sc = ITMC.scoreExam(qs, run.answers);
       const used = Math.min(total, (Date.now() - run.start) / 1000);
       const att = { id: 'a' + Date.now(), examId: exam.id, ts: Date.now(), score: sc.total, parts: sc.parts, byTopic: sc.byTopic, answers: run.answers, timed: run.timed, used, qs, name: run.name || S.studentName || '' };
-      S.attempts.push(att); delete S.runs[exam.id]; save();
+      S.attempts.push(att); delete S.runs[exam.id];
+      if (store.enabled()) {
+        try { await store.add(att); } catch (e) { S.pending.push(att); setNet('Result saved on this device; it will upload to the shared history next time (' + e.message.slice(0, 50) + ').'); }
+      }
+      save();
       location.hash = '#/review/' + att.id;
     };
     $app.querySelector('#submit').addEventListener('click', () => submit(false));
@@ -223,7 +255,7 @@
   }
 
   function medalSection(at) {
-    const scores = S.attempts.filter((a) => a.ts <= at.ts).map((a) => a.score);
+    const scores = S.attempts.filter((a) => a.ts <= at.ts && same(a.name, at.name)).map((a) => a.score);
     const mc = ITMC.medalChance(scores);
     const cut = ITMC.PAST_CUTOFFS;
     const ach = ITMC.AWARDS.filter(([, k]) => at.score >= cut[cut.length - 1][k]).map(([n]) => n)[0];
@@ -237,16 +269,34 @@
       <p class="muted small">Based on your last ${mc.n} paper${mc.n > 1 ? 's' : ''} (average ${fmt(mc.mean)}, assumed spread ±${Math.round(mc.sd)}). Confidence: ${mc.confidence}. Practice papers are generated, not real past papers, so treat this as a rough guide; it gets more reliable with more attempts.</p></section>`;
   }
 
-  function pageHistory() {
-    const at = S.attempts.slice().reverse(), mc = ITMC.medalChance(S.attempts.map((a) => a.score));
+  let histFilter = null; // null = default (current student), '' = everyone
+  async function pageHistory() {
+    if (store.enabled()) { $app.innerHTML = '<p class="card">Loading shared history…</p>'; await syncRemote(); }
+    if (histFilter === null) histFilter = ''; // global history: show everyone by default
+    const names = Array.from(new Map(S.attempts.filter((a) => a.name).map((a) => [store.key(a.name), a.name])).values()).sort((x, y) => x.localeCompare(y));
+    const list = S.attempts.filter((a) => !histFilter || same(a.name, histFilter)).slice().reverse();
+    const scores = histFilter ? list.slice().reverse().map((a) => a.score) : [];
+    const mc = scores.length ? ITMC.medalChance(scores) : null;
+    const cut = ITMC.PAST_CUTOFFS[ITMC.PAST_CUTOFFS.length - 1];
     $app.innerHTML = `<h1>Completed exams</h1>
-      ${at.length ? `<section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Date</th><th>Student</th><th>Paper</th><th>Score</th><th>Correct</th><th>Award level</th><th></th></tr></thead><tbody>${at.map((a) => { const c = ITMC.PAST_CUTOFFS[ITMC.PAST_CUTOFFS.length - 1]; const lv = ITMC.AWARDS.find(([, k]) => a.score >= c[k]); const n = Object.values(a.byTopic).reduce((x, v) => x + v.ok, 0); return `<tr><td>${new Date(a.ts).toLocaleString('en-GB')}</td><td>${esc(a.name || '—')}</td><td>${esc(ITMC.getExam(a.examId).title)}</td><td><b>${fmt(a.score)}</b> / ${ITMC.MAX_SCORE}</td><td>${n} / 30</td><td>${lv ? lv[0] : '—'}</td><td><a class="btn" href="#/review/${a.id}">Review</a></td></tr>`; }).join('')}</tbody></table></div></section>
-      <section class="card"><h2>Chance of an award on exam day</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>Award</th><th>Cut-off</th><th>Estimated chance</th></tr></thead><tbody>${mc.rows.map((r) => `<tr><td>${r.name}</td><td>${r.cut}</td><td><div class="prob"><i style="width:${Math.round(r.p * 100)}%"></i><b>${Math.round(r.p * 100)}%</b></div></td></tr>`).join('')}</tbody></table></div><p class="muted small">From your last ${mc.n} paper${mc.n > 1 ? 's' : ''}; confidence ${mc.confidence}. Cut-offs: 2025 and 2026 national rounds.</p></section>` : '<p class="card">No completed exams yet. <a href="#/exam/diag">Take the diagnostic test</a>.</p>'}`;
+      <div class="row"><p class="muted">${store.enabled() ? 'Shared history – everyone using this site sees the same list.' : 'History saved in this browser only.'} ${S.attempts.length} result${S.attempts.length === 1 ? '' : 's'}.</p>
+        <label class="inline">Student <select id="hf" class="sel"><option value="">All students</option>${names.map((n) => `<option value="${esc(n)}" ${histFilter && same(n, histFilter) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
+      ${list.length ? `<section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Date</th><th>Student</th><th>Paper</th><th>Score</th><th>Correct</th><th>Award level</th><th></th></tr></thead><tbody>${list.map((a) => { const lv = ITMC.AWARDS.find(([, k]) => a.score >= cut[k]); const n = Object.values(a.byTopic || {}).reduce((x, v) => x + v.ok, 0); const ex = ITMC.getExam(a.examId); return `<tr><td>${new Date(a.ts).toLocaleString('en-GB')}</td><td>${esc(a.name || '—')}</td><td>${esc(ex ? ex.title : a.examId)}</td><td><b>${fmt(a.score)}</b> / ${ITMC.MAX_SCORE}</td><td>${n} / 30</td><td>${lv ? lv[0] : '—'}</td><td><a class="btn" href="#/review/${a.id}">Review</a></td></tr>`; }).join('')}</tbody></table></div></section>
+      ${mc ? `<section class="card"><h2>Chance of an award on exam day – ${esc(histFilter)}</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>Award</th><th>Cut-off</th><th>Estimated chance</th></tr></thead><tbody>${mc.rows.map((r) => `<tr><td>${r.name}</td><td>${r.cut}</td><td><div class="prob"><i style="width:${Math.round(r.p * 100)}%"></i><b>${Math.round(r.p * 100)}%</b></div></td></tr>`).join('')}</tbody></table></div><p class="muted small">From the last ${mc.n} paper${mc.n > 1 ? 's' : ''}; confidence ${mc.confidence}. Cut-offs: 2025 and 2026 national rounds.</p></section>` : '<p class="muted">Pick a student above to see their chance of an award.</p>'}` : '<p class="card">No completed exams yet. <a href="#/exam/diag">Take the diagnostic test</a>.</p>'}`;
+    const sel = $app.querySelector('#hf');
+    if (sel) sel.addEventListener('change', () => { histFilter = sel.value; pageHistory(); });
   }
 
-  function pageReview(aid) {
-    const at = S.attempts.find((a) => a.id === aid);
-    if (!at) return (location.hash = '#/exams');
+  async function pageReview(aid) {
+    let at = S.attempts.find((a) => a.id === aid);
+    if ((!at || !at.answers) && store.enabled()) {
+      $app.innerHTML = '<p class="card">Loading result…</p>';
+      try {
+        const full = await store.get(aid);
+        if (full) { if (at) Object.assign(at, full); else { at = full; S.attempts.push(at); } }
+      } catch (e) { $app.innerHTML = '<p class="card">Could not load this result: ' + esc(e.message) + '</p>'; return; }
+    }
+    if (!at || !at.answers) return (location.hash = '#/exams');
     const exam = ITMC.getExam(at.examId), qs = at.qs || ITMC.questionsOf(exam);
     const medal = ITMC.MEDALS.find(([min]) => at.score >= min);
     const bad = qs.filter((q) => !ITMC.isCorrect(q, at.answers[q.id]));
@@ -293,5 +343,8 @@
     else pageHome();
   }
   window.addEventListener('hashchange', route);
-  route();
+  (async function boot() {
+    if (store.enabled()) { $app.innerHTML = '<p class="card">Loading shared history…</p>'; await syncRemote(); }
+    route();
+  })();
 })();
