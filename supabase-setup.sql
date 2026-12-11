@@ -1,6 +1,7 @@
 -- Run once in Supabase → SQL Editor. Shared, public exam history.
 create table if not exists public.attempts (
   id         text primary key,
+  space      text not null default 'itmc',
   exam_id    text not null,
   ts         bigint not null,
   name       text not null default '' check (char_length(name) <= 60),
@@ -14,6 +15,9 @@ create table if not exists public.attempts (
   used       numeric default 0,
   created_at timestamptz default now()
 );
+-- existing installs: add the space column (old rows become the ITMC space)
+alter table public.attempts add column if not exists space text not null default 'itmc';
+create index if not exists attempts_space_idx on public.attempts (space, ts desc);
 create index if not exists attempts_ts_idx on public.attempts (ts desc);
 create index if not exists attempts_seen_idx on public.attempts (exam_id, name_key, ts desc);
 
