@@ -49,9 +49,11 @@
 
   const BLUEPRINTS = {
     diag: {
-      p1: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 5],
-      p2: [2, 3, 4, 5, 6, 7, 8, 9, 10, 5, 6, 7],
-      p3: [4, 5, 6, 7, 8],
+      // Topic mix follows the real papers (2019 + 3 past papers): ~45% word problems & geometry,
+      // easy arithmetic/geometry/time/data in Part 1, word problems in Part 2, every topic at least once.
+      p1: [1, 1, 2, 3, 4, 5, 6, 6, 6, 9, 9, 10],
+      p2: [1, 2, 3, 3, 5, 5, 5, 5, 6, 6, 7, 10],
+      p3: [1, 5, 5, 6, 8],
       p4: [11],
     },
   };
@@ -96,7 +98,7 @@
     { id: 'mock4', title: 'Mock exam 4', desc: 'Full 90-minute practice paper.', seed: 404 },
     { id: 'mock5', title: 'Mock exam 5', desc: 'Full 90-minute practice paper.', seed: 505 },
     { id: 'mock6', title: 'Mock exam 6', desc: 'Full 90-minute practice paper.', seed: 606 },
-    { id: 'official2019', title: 'Official ITMC 2019 (Grade 4)', desc: 'The real 2019 national paper (29 questions + 1 bonus). Questions 1-29 are the same as Past paper 1.', paper: 'official2019' },
+    { id: 'official2019', title: 'Official ITMC 2019 (Grade 4)', desc: 'The real 2019 national paper (29 questions + 1 bonus). Questions 1-29 are the same as Past paper 1. Medal estimate uses the ITMC rule thresholds (2019 cut-offs are not published).', paper: 'official2019', cutBasis: 'rule' },
     { id: 'paper1', title: 'Past paper 1', desc: 'Real ITMC 2018 Preliminary paper (CodeMath collection), with figures.', paper: 'paper1' },
     { id: 'paper2', title: 'Past paper 2', desc: 'Real past ITMC Grade 4 paper (CodeMath collection).', paper: 'paper2' },
     { id: 'paper3', title: 'Past paper 3', desc: 'Real past ITMC Grade 4 paper (CodeMath collection); multi-part items adapted to one answer.', paper: 'paper3' },
@@ -161,6 +163,9 @@
     { year: 2025, gold: 108.5, silver: 93, bronze: 77.5, merit: 62, top4: 171 },
     { year: 2026, gold: 108.5, silver: 93, bronze: 77.5, merit: 62, top4: 169 },
   ];
+  /* No published 2019 Grade 4 cut-offs were found; papers flagged cutBasis:'rule' use the organiser's minimum-percentage rules instead (Gold >= 70%, Silver >= 50%, Bronze >= 35% of 175). */
+  ITMC.RULE_CUTOFFS = { label: 'ITMC rule thresholds (Gold 70%, Silver 50%, Bronze 35% of 175)', gold: 122.5, silver: 87.5, bronze: 61.25, merit: null };
+  ITMC.cutoffsFor = (examId) => { const e = ITMC.getExam(examId); return e && e.cutBasis === 'rule' ? ITMC.RULE_CUTOFFS : ITMC.PAST_CUTOFFS[ITMC.PAST_CUTOFFS.length - 1]; };
   ITMC.AWARDS = [['Gold', 'gold'], ['Silver', 'silver'], ['Bronze', 'bronze'], ['Merit', 'merit']];
 
   /* points earned for one question */
@@ -182,16 +187,16 @@
      Normal model: mean of the last 5 scores, spread = max(sample sd, 10 points). */
   const erf = (x) => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
   const cdf = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
-  ITMC.medalChance = function (scores) {
+  ITMC.medalChance = function (scores, cutOverride) {
     const xs = scores.slice(-5);
     if (!xs.length) return null;
     const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
     const sd0 = xs.length > 1 ? Math.sqrt(xs.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (xs.length - 1)) : 0;
     const sd = Math.max(sd0, 10);
-    const cut = ITMC.PAST_CUTOFFS[ITMC.PAST_CUTOFFS.length - 1];
+    const cut = cutOverride || ITMC.PAST_CUTOFFS[ITMC.PAST_CUTOFFS.length - 1];
     return {
       n: xs.length, mean, sd,
-      rows: ITMC.AWARDS.map(([name, k]) => ({ name, cut: cut[k], p: 1 - cdf((cut[k] - mean) / sd) })),
+      rows: ITMC.AWARDS.filter(([, k]) => cut[k] != null).map(([name, k]) => ({ name, cut: cut[k], p: 1 - cdf((cut[k] - mean) / sd) })),
       confidence: xs.length >= 4 ? 'moderate' : xs.length >= 2 ? 'low' : 'very low',
     };
   };

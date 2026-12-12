@@ -263,9 +263,15 @@
 
   function medalSection(at) {
     const scores = S.attempts.filter((a) => a.ts <= at.ts && same(a.name, at.name)).map((a) => a.score);
-    const mc = ITMC.medalChance(scores);
+    const rule = (ITMC.getExam(at.examId) || {}).cutBasis === 'rule';
+    const cu = ITMC.cutoffsFor(at.examId);
+    const mc = ITMC.medalChance(scores, cu);
     const cut = ITMC.PAST_CUTOFFS;
-    const ach = ITMC.AWARDS.filter(([, k]) => at.score >= cut[cut.length - 1][k]).map(([n]) => n)[0];
+    const ach = ITMC.AWARDS.filter(([, k]) => cu[k] != null && at.score >= cu[k]).map(([n]) => n)[0];
+    if (rule) return `<section class="card"><h2>Medal outlook</h2>
+      <p>This paper: <b>${fmt(at.score)}</b> / ${ITMC.MAX_SCORE} → ${ach ? `at or above the <b>${ach}</b> threshold` : 'below the Bronze threshold'}.</p>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th>Award</th><th>Minimum score</th><th>Your score</th></tr></thead><tbody>${ITMC.AWARDS.filter(([, k]) => cu[k] != null).map(([n, k]) => `<tr><td>${n}</td><td>${cu[k]}</td><td>${at.score >= cu[k] ? '✅ reached' : `${fmt(cu[k] - at.score)} points short`}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">The 2019 Grade 4 cut-offs are not published, so this uses the organiser's minimum-percentage rules: ${esc(cu.label)}. Actual medals also depend on ranking (Gold = top 7%, Silver = next 15%, Bronze = next 20%), so the real cut-off can be higher.</p></section>`;
     return `<section class="card"><h2>Medal outlook</h2>
       <p>This paper: <b>${fmt(at.score)}</b> / ${ITMC.MAX_SCORE} → ${ach ? `at or above the <b>${ach}</b> cut-off` : 'below the Merit cut-off'} of past years.</p>
       <h3>Past National Round cut-offs</h3>
@@ -289,7 +295,7 @@
     $app.innerHTML = `<h1>Completed exams</h1>
       <div class="row"><p class="muted">${store.enabled() ? (admin ? 'All students in this space.' : 'Your results.') : 'History saved in this browser only.'} ${S.attempts.length} result${S.attempts.length === 1 ? '' : 's'}.</p>
         ${admin ? '' : '<!--'}<label class="inline">Student <select id="hf" class="sel"><option value="">All students</option>${names.map((n) => `<option value="${esc(n)}" ${histFilter && same(n, histFilter) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${admin ? '' : '-->'}</div>
-      ${list.length ? `<section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Date</th><th>Student</th><th>Paper</th><th>Score</th><th>Correct</th><th>Award level</th><th></th></tr></thead><tbody>${list.map((a) => { const lv = ITMC.AWARDS.find(([, k]) => a.score >= cut[k]); const n = Object.values(a.byTopic || {}).reduce((x, v) => x + v.ok, 0); const ex = ITMC.getExam(a.examId); return `<tr><td>${new Date(a.ts).toLocaleString('en-GB')}</td><td>${esc(a.name || '—')}</td><td>${esc(ex ? ex.title : a.examId)}</td><td><b>${fmt(a.score)}</b> / ${ITMC.MAX_SCORE}</td><td>${n} / 30</td><td>${lv ? lv[0] : '—'}</td><td><a class="btn" href="#/itmc/review/${a.id}">Review</a></td></tr>`; }).join('')}</tbody></table></div></section>
+      ${list.length ? `<section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Date</th><th>Student</th><th>Paper</th><th>Score</th><th>Correct</th><th>Award level</th><th></th></tr></thead><tbody>${list.map((a) => { const cu2 = ITMC.cutoffsFor(a.examId); const lv = ITMC.AWARDS.find(([, k]) => cu2[k] != null && a.score >= cu2[k]); const n = Object.values(a.byTopic || {}).reduce((x, v) => x + v.ok, 0); const ex = ITMC.getExam(a.examId); return `<tr><td>${new Date(a.ts).toLocaleString('en-GB')}</td><td>${esc(a.name || '—')}</td><td>${esc(ex ? ex.title : a.examId)}</td><td><b>${fmt(a.score)}</b> / ${ITMC.MAX_SCORE}</td><td>${n} / 30</td><td>${lv ? lv[0] : '—'}</td><td><a class="btn" href="#/itmc/review/${a.id}">Review</a></td></tr>`; }).join('')}</tbody></table></div></section>
       ${mc ? `<section class="card"><h2>Chance of an award on exam day – ${esc(histFilter)}</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>Award</th><th>Cut-off</th><th>Estimated chance</th></tr></thead><tbody>${mc.rows.map((r) => `<tr><td>${r.name}</td><td>${r.cut}</td><td><div class="prob"><i style="width:${Math.round(r.p * 100)}%"></i><b>${Math.round(r.p * 100)}%</b></div></td></tr>`).join('')}</tbody></table></div><p class="muted small">From the last ${mc.n} paper${mc.n > 1 ? 's' : ''}; confidence ${mc.confidence}. Cut-offs: 2025 and 2026 national rounds.</p></section>` : '<p class="muted">Pick a student above to see their chance of an award.</p>'}` : '<p class="card">No completed exams yet. <a href="#/itmc/exam/diag">Take the diagnostic test</a>.</p>'}`;
     const sel = $app.querySelector('#hf');
     if (sel) sel.addEventListener('change', () => { histFilter = sel.value; pageHistory(); });
@@ -313,7 +319,7 @@
       <section class="card result"><h1>${esc(exam.title)} · results</h1>
         <p class="muted">Student: <b>${esc(at.name || '—')}</b> · ${new Date(at.ts).toLocaleString('en-GB')}</p>
         <div class="score"><b>${fmt(at.score)}</b><span>/ ${ITMC.MAX_SCORE} points</span></div>
-        <p>${medal ? `Equivalent to a <b>${medal[1]}</b> award at the 2025–2026 cut-offs.` : 'Below the Merit cut-off (62 points) of 2025–2026.'} Time used: ${mmss(at.used || 0)}${at.timed ? '' : ' (untimed)'}.</p>
+        <p>${exam.cutBasis === 'rule' ? '' : medal ? `Equivalent to a <b>${medal[1]}</b> award at the 2025–2026 cut-offs.` : 'Below the Merit cut-off (62 points) of 2025–2026.'} Time used: ${mmss(at.used || 0)}${at.timed ? '' : ' (untimed)'}.</p>
         <table class="rules"><thead><tr><th>Part</th><th>Score</th><th>Maximum</th></tr></thead><tbody>${[1, 2, 3, 4].map((k) => `<tr><td>${ITMC.PARTS[k].name}</td><td>${fmt(at.parts[k])}</td><td>${[48, 72, 35, 20][k - 1]}</td></tr>`).join('')}</tbody></table>
         <h3>By topic</h3><div class="bars">${ITMC.TOPICS.filter((t) => at.byTopic[t.id]).map((t) => { const v = at.byTopic[t.id], p = Math.round((100 * v.ok) / v.n); return `<a class="bar ${level(v)}" href="#/itmc/topic/${t.id}"><span class="bar-l">${t.icon} ${t.id}. ${esc(t.name)}</span><span class="bar-t"><i style="width:${p}%"></i></span><span class="bar-v">${v.ok}/${v.n}</span></a>`; }).join('')}</div>
         <p><a class="btn" href="#/itmc/exam/${exam.id}">Retake this paper</a> <a class="btn" href="#/itmc/topics">Revise topics</a></p></section>
