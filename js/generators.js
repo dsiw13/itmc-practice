@@ -67,7 +67,7 @@
 
   /* =================== 1. Arithmetic & calculation =================== */
   add('1a', 1, (r, lv) => {
-    const n = Math.min(5, lv + 2), rep = r.chance(0.5);
+    const rep = r.chance(0.5), n = Math.min(rep ? 4 : 5, lv + 2);
     const terms = [];
     for (let k = 1; k <= n; k++) terms.push(Number((rep ? '9' : '1').repeat(k)));
     const s = sum(terms);
@@ -504,7 +504,7 @@
   });
   add('9d', 9, (r, lv) => {
     const v = r.int(1, 4);
-    if (v === 1) { const h = r.int(2, 9), m = r.int(5, 55); return { text: `How many minutes are there in ${h} hours ${m} minutes?`, ans: h * 60 + m, explain: `${h} × 60 + ${m} = ${h * 60 + m} phút.` }; }
+    if (v === 1) { const h = r.int(2, 9), m = r.int(5, 55); return { text: `How many minutes are there in ${h} hours ${m} minutes?`, ans: h * 60 + m, explain: `${h} × 60 + ${m} = ${h * 60 + m} minutes.` }; }
     if (v === 2) { const k = r.int(2, 9), g = r.int(100, 900); return { text: `A parcel weighs ${k} kg ${g} g. How many grams is that?`, ans: k * 1000 + g, explain: `1 kg = 1000 g, so ${k} kg = ${k * 1000} g; add ${g} g → ${k * 1000 + g}.` }; }
     if (v === 3) { const m = r.int(2, 9), c = r.int(10, 95); return { text: `A ribbon is ${m} m ${c} cm long. How many centimetres is that?`, ans: m * 100 + c, explain: `1 m = 100 cm, so ${m} m = ${m * 100} cm; add ${c} cm → ${m * 100 + c}.` }; }
     const t = r.int(3, 9) * 25 + r.int(0, 3) * 5; return { text: `A film lasts ${t} minutes. How many minutes are left over after taking out all the whole hours?`, ans: t % 60, explain: `${t} = ${Math.floor(t / 60)} × 60 + ${t % 60}. The remainder is ${t % 60} minutes.` };
@@ -602,6 +602,547 @@
     let c = 0;
     for (let x = 0; a * x <= N; x++) if ((N - a * x) % b === 0) c++;
     return { text: `You want to pay exactly ${N} cents using only ${a}-cent coins and ${b}-cent coins (you may use any number of each, including none). In how many different ways can you do this?`, ans: c, explain: `Try 0 up to ${Math.floor(N / a)} coins of ${a} cents and check whether the rest is divisible by ${b}. There are ${c} ways.` };
+  });
+
+  /* =================== Extra patterns modelled on past papers =================== */
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MDAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const FRW = { 2: 'one half', 3: 'one third', 4: 'one quarter', 5: 'one fifth', 6: 'one sixth', 8: 'one eighth' };
+  const timesW = (k) => (k === 2 ? 'twice' : `${k} times`);
+  const chk = (ok, msg) => { if (!ok) throw new Error('generator self-check failed: ' + msg); };
+  /* first 3 distinct, valid distractors from a preferred list, padded with generic near-misses */
+  const D = (ans, list) => {
+    const out = [];
+    list.concat([ans + 1, ans - 1, ans + 2, ans - 2, ans + 10, ans - 10, ans + 5, ans - 5, ans * 2]).forEach((x) => {
+      if (Number.isInteger(x) && x >= 1 && x !== ans && !out.includes(x)) out.push(x);
+    });
+    return out.slice(0, 3);
+  };
+  const hhmm = (m) => Math.floor(m / 60) * 100 + (m % 60);
+
+  /* ---- 1. Arithmetic ---- */
+  add('1f', 1, (r, lv) => {
+    const B = r.int(5, 6 + lv * 4), q = r.int(8, 20 + lv * 30), rem = r.int(1, B - 1), A = q * B + rem, x = B + rem;
+    chk((A - x) % B === 0 && (A - x) / B === q - 1, '1f');
+    return {
+      text: `When ${A} is divided by ${B}, the quotient is ${q} and the remainder is ${rem}. What number must be subtracted from ${A} so that the remainder becomes 0 and the quotient is 1 less than before?`,
+      ans: x, distract: D(x, [rem, B, x + B]),
+      explain: `The new number must be ${q - 1} × ${B} = ${(q - 1) * B}, so we subtract ${A} − ${(q - 1) * B} = ${x} (the remainder ${rem} plus one whole divisor ${B}).`,
+    };
+  });
+  add('1g', 1, (r, lv) => {
+    const n = r.int(3, 3 + lv * 3);
+    let s = 0n;
+    for (let k = 1; k <= n; k++) s += BigInt('9'.repeat(k));
+    const str = s.toString(), ans = digits(str).reduce((a, c) => a + c, 0);
+    return {
+      text: `What is the sum of the digits of the number 9 + 99 + 999 + … + ${'9'.repeat(n)}, where the last number has ${n} nines?`,
+      ans, explain: `Each term is a power of 10 minus 1, so the sum is ${'1'.repeat(n)}0 − ${n} = ${str}. Its digits add up to ${ans}.`,
+    };
+  });
+  add('1h', 1, (r, lv) => {
+    const mk = () => { const b = r.int(2, 9), q = r.int(2, 9); return { a: b * q, b, q }; };
+    const op = (o) => Number(`${o.q}${o.a * o.b}`);
+    const e = mk(); let x = mk(); while (x.a === e.a && x.b === e.b) x = mk();
+    const intro = `For numbers a and b where a is a multiple of b, define a @ b as the number made by writing (a ÷ b) and then (a × b) next to each other. For example, ${e.a} @ ${e.b} = ${e.q}${e.a * e.b}.`;
+    if (lv < 2) {
+      const ans = op(x);
+      return { text: `${intro} What is ${x.a} @ ${x.b}?`, ans, distract: D(ans, [Number(`${x.a * x.b}${x.q}`), Number(`${x.q}${x.a + x.b}`), x.q + x.a * x.b]), explain: `${x.a} ÷ ${x.b} = ${x.q} and ${x.a} × ${x.b} = ${x.a * x.b}. Write them side by side: ${ans}.` };
+    }
+    const y = mk(), ans = op(x) + op(y);
+    return { text: `${intro} What is (${x.a} @ ${x.b}) + (${y.a} @ ${y.b})?`, ans, distract: D(ans, [op(x) + op(y) + 10, Number(`${x.q}${x.a * x.b}`) * 2, op(x) - op(y)]), explain: `${x.a} @ ${x.b} = ${op(x)} and ${y.a} @ ${y.b} = ${op(y)}. Their sum is ${ans}.` };
+  });
+  add('1i', 1, (r, lv) => {
+    const P = [11, 13, 17, 19, 23], Q = [5, 7, 11, 13];
+    const p = r.pick(P), q = r.pick(Q), b = r.int(2, q - 1);
+    const parts = lv < 2 ? 2 : 3;
+    const nums = [];
+    let left = p;
+    for (let i = 0; i < parts - 1; i++) { const a = r.int(1, left - (parts - 1 - i)); nums.push(a); left -= a; }
+    nums.push(left);
+    const ans = `${b}/${q}`;
+    return {
+      text: `Calculate: ${nums.map((a) => `${a}/${p} × ${b}/${q}`).join(' + ')}`,
+      ans, fillOk: false, distract: [`${b}/${p}`, `${q}/${b}`, `${q - b}/${q}`, '1'].filter((x) => x !== ans).slice(0, 3),
+      explain: `Every term has the factor ${b}/${q}. Take it out: (${nums.join(' + ')})/${p} × ${b}/${q} = ${p}/${p} × ${b}/${q} = ${ans}.`,
+    };
+  }, { fillOk: false });
+
+  /* ---- 2. Digits ---- */
+  add('2f', 2, (r, lv) => {
+    let a, b;
+    do { a = r.int(2, 9); b = r.int(1, a - 1); } while (a === b);
+    const S = a + b, X = 9 * (a - b), N = 10 * a + b;
+    const sols = [];
+    for (let n = 10; n <= 99; n++) { const rv = (n % 10) * 10 + Math.floor(n / 10); if (dsum(n) === S && n - rv === X && n % 10 > 0) sols.push(n); }
+    chk(sols.length === 1 && sols[0] === N, '2f');
+    return {
+      text: `The digits of a two-digit number add up to ${S}. When the two digits are swapped, the number becomes ${X} smaller. What is the number?`,
+      ans: N, distract: D(N, [10 * b + a, 11 * Math.floor(S / 2), N + 9, N - 9]),
+      explain: `Swapping changes the number by 9 × (tens − units), so tens − units = ${X} ÷ 9 = ${a - b}. With tens + units = ${S}, tens = ${a} and units = ${b}. The number is ${N}.`,
+    };
+  });
+  add('2g', 2, (r, lv) => {
+    const k = r.pick(lv < 2 ? [2] : [2, 3]), u = r.int(1, Math.floor(9 / k)), N = 10 * k * u + u;
+    const tot = N + (u * 10 + k * u);
+    const sols = [];
+    for (let n = 10; n <= 99; n++) { const t = Math.floor(n / 10), v = n % 10; if (v >= 1 && t === k * v && n + v * 10 + t === tot) sols.push(n); }
+    chk(sols.length === 1 && sols[0] === N, '2g');
+    return {
+      text: `In a two-digit number the tens digit is ${k === 2 ? 'twice' : k + ' times'} the units digit. The number plus the number with its digits reversed is ${tot}. What is the number?`,
+      ans: N, distract: D(N, [u * 10 + k * u, N + 11, 10 * k * (u + 1) + u + 1]),
+      explain: `Number + reverse = 11 × (tens + units) = 11 × ${(k + 1)} × units = ${tot}, so units = ${u} and tens = ${k * u}. The number is ${N}.`,
+    };
+  });
+
+  /* ---- 3. Sequences ---- */
+  add('3g', 3, (r, lv) => {
+    const a1 = r.int(1, 20), d = r.int(2, 9 + lv * 3), a3 = a1 + 2 * d, a6 = a1 + 5 * d;
+    chk((a6 - a3) % 3 === 0 && a3 - 2 * ((a6 - a3) / 3) === a1, '3g');
+    if (lv < 2) return {
+      text: `In an arithmetic sequence (each term is the previous term plus the same number) the 3rd term is ${a3} and the 6th term is ${a6}. What is the first term?`,
+      ans: a1, distract: D(a1, [a1 + d, a3 - d, d]), explain: `From the 3rd to the 6th term there are 3 steps, so each step is (${a6} − ${a3}) ÷ 3 = ${d}. The first term is ${a3} − 2 × ${d} = ${a1}.`,
+    };
+    const n = r.int(10, 20 + lv * 20), ans = a1 + (n - 1) * d;
+    return {
+      text: `In an arithmetic sequence (each term is the previous term plus the same number) the 3rd term is ${a3} and the 6th term is ${a6}. What is the ${ord(n)} term?`,
+      ans, explain: `Each step is (${a6} − ${a3}) ÷ 3 = ${d}. The first term is ${a3} − 2 × ${d} = ${a1}, so the ${ord(n)} term is ${a1} + ${n - 1} × ${d} = ${ans}.`,
+    };
+  });
+  add('3h', 3, (r, lv) => {
+    const n = r.int(8, lv * 60 + 20), s = lv < 2 ? 1 : r.pick([1, 1, 2, 3, 5]);
+    const S = (s * n * (n + 1)) / 2;
+    let m = 0, t = 0; while (t < S) { m++; t += s * m; }
+    chk(t === S && m === n, '3h');
+    const txt = s === 1 ? `1 + 2 + 3 + … + n = ${S}` : `${s} + ${2 * s} + ${3 * s} + … + n = ${S}, where n is the last term and the terms go up by ${s} each time`;
+    return {
+      text: `Find n if ${txt}.${s === 1 ? ' (n is the last number added.)' : ''}`,
+      ans: s === 1 ? n : s * n,
+      explain: s === 1 ? `1 + 2 + … + n = n × (n + 1) ÷ 2 = ${S}, so n × (n + 1) = ${2 * S} = ${n} × ${n + 1}. Hence n = ${n}.` : `Divide everything by ${s}: 1 + 2 + … + m = ${S / s}, so m × (m + 1) = ${(2 * S) / s} gives m = ${n}. The last term is ${s} × ${n} = ${s * n}.`,
+    };
+  });
+  add('3i', 3, (r, lv) => {
+    const a = r.pick([2, 3, 4]), s = r.pick([2, 3, 4]);
+    const S = r.int(30, 60 + lv * 150);
+    let n = 0, t = 0; while (t < S) { t += a + n * s; n++; }
+    chk(t >= S && t - (a + (n - 1) * s) < S, '3i');
+    return {
+      text: `Stars are packed into bags. The 1st bag holds ${a} stars, the 2nd bag holds ${a + s}, the 3rd holds ${a + 2 * s}, and so on, each bag holding ${s} more than the one before. The bags are used in this order and each is filled completely before the next is used. What is the smallest number of bags needed to hold ${S} stars?`,
+      ans: n, explain: `After n bags the capacity is ${a}n + ${s} × n(n−1)/2. For ${n - 1} bags it is ${t - (a + (n - 1) * s)} < ${S}, and for ${n} bags it is ${t} ≥ ${S}. So ${n} bags are needed.`,
+    };
+  });
+  add('3j', 3, (r, lv) => {
+    const m = r.pick([3, 4, 5]), k = r.int(4, 5);
+    const den = Math.pow(m, k), num = den - 1, g = gcd(num, den * (m - 1));
+    const ans = `${num / g}/${(den * (m - 1)) / g}`;
+    const terms = [1, 2, 3].map((i) => `1/${Math.pow(m, i)}`);
+    return {
+      text: `Find the sum: ${terms.join(' + ')} + … + 1/${den}`,
+      ans, fillOk: false,
+      distract: [`${num}/${den}`, `1/${m - 1}`, `${num / g}/${den}`, `${den + 1}/${den * (m - 1)}`].filter((x) => x !== ans).slice(0, 3),
+      explain: `Each term is 1/${m} of the one before. Multiplying the sum by ${m - 1} turns it into 1 − 1/${den} = ${num}/${den}, so the sum is ${num}/${den * (m - 1)}${ans === `${num}/${den * (m - 1)}` ? '' : ' = ' + ans}.`,
+    };
+  }, { fillOk: false, minLv: 2 });
+
+  /* ---- 4. Divisibility ---- */
+  add('4g', 4, (r, lv) => {
+    const N = r.int(5, 12 + lv * 25);
+    let best = 0;
+    for (let n = 1000; n <= 9999; n++) if (n % N === N - 1) { best = n; break; }
+    return {
+      text: `What is the smallest 4-digit number that leaves the largest possible remainder when divided by ${N}?`,
+      ans: best, explain: `The largest remainder is ${N} − 1 = ${N - 1}. We need the first number from 1000 upwards of the form ${N} × k + ${N - 1}. That is ${best} (${best} = ${(best - N + 1) / N} × ${N} + ${N - 1}).`,
+    };
+  });
+  add('4h', 4, (r, lv) => {
+    const pool = [1, 2, 3, 4, 6, 7, 8, 9], zero = r.chance(0.7);
+    const ds = [5].concat(zero ? [0] : []);
+    const rest = r.shuffle(pool);
+    while (ds.length < 5) ds.push(rest.pop());
+    ds.sort((a, b) => a - b);
+    const k = lv < 3 ? 3 : 4, lo = Math.pow(10, k - 1), hi = Math.pow(10, k) - 1;
+    let c = 0;
+    for (let n = lo; n <= hi; n++) {
+      const d = digits(n);
+      if (n % 5 === 0 && d.every((x) => ds.includes(x)) && distinct(n)) c++;
+    }
+    return {
+      text: `How many ${k}-digit numbers divisible by 5 can be made from the digits ${ds.join(', ')}, using each digit at most once in a number?`,
+      ans: c, explain: `The last digit must be ${zero ? '0 or 5' : '5'}. Fill the other places from the remaining digits (the first digit cannot be 0) and count: ${c}.`,
+    };
+  });
+  add('4i', 4, (r, lv) => {
+    const forms = [
+      { t: 'AB + AB = CA', f: (A, B, C) => 2 * (10 * A + B) === 10 * C + A, lead: 'C' },
+      { t: 'AB × 2 = BC', f: (A, B, C) => 2 * (10 * A + B) === 10 * B + C, lead: 'B' },
+      { t: 'AB + A = BC', f: (A, B, C) => 10 * A + B + A === 10 * B + C, lead: 'B' },
+      { t: 'AB + BA = CC', f: (A, B, C) => 10 * A + B + 10 * B + A === 11 * C, lead: 'C', bl: true },
+      { t: 'AB + AB + AB = CB', f: (A, B, C) => 3 * (10 * A + B) === 10 * C + B, lead: 'C' },
+      { t: 'AB × 3 = CA', f: (A, B, C) => 3 * (10 * A + B) === 10 * C + A, lead: 'C' },
+    ];
+    const opts = [];
+    forms.forEach((fm) => {
+      const sol = [];
+      for (let A = 1; A <= 9; A++) for (let B = 0; B <= 9; B++) for (let C = 0; C <= 9; C++) {
+        if (A === B || A === C || B === C) continue;
+        if (fm.lead === 'C' && C === 0) continue;
+        if (fm.lead === 'B' && B === 0) continue;
+        if (fm.bl && B === 0) continue;
+        if (fm.f(A, B, C)) sol.push(10 * A + B);
+      }
+      const u = Array.from(new Set(sol));
+      if (u.length >= 1 && u.length <= 12) opts.push({ fm, u });
+    });
+    const { fm, u } = r.pick(opts);
+    return {
+      text: `In the cryptarithm ${fm.t}, different letters stand for different digits and the first digit of a number is never 0. How many different two-digit numbers can AB be?`,
+      ans: u.length, explain: `Try each possible A and B, work out C and check that the letters are different. The numbers AB that work are ${u.join(', ')}, so there are ${u.length}.`,
+    };
+  });
+
+  /* ---- 5. Word problems ---- */
+  add('5j', 5, (r, lv) => {
+    const [n1, n2] = r.shuffle(['A', 'B', 'C']).slice(0, 2);
+    const rem = r.int(3, 10 + lv * 6), k = r.int(2, 4), tot = (k + 1) * rem, x = r.int(2, Math.min(rem + 6, tot - rem - 1));
+    const a = rem + x, b = tot - a;
+    chk(b >= 1 && b + x === k * (a - x), '5j');
+    return {
+      text: `Bucket ${n1} holds ${a} litres of water and bucket ${n2} holds ${b} litres. Some water is poured from bucket ${n1} into bucket ${n2}, and then bucket ${n2} has ${k === 2 ? 'twice' : k + ' times'} as much water as bucket ${n1}. How many litres were poured?`,
+      ans: x, distract: D(x, [rem, tot - k * rem + x + 1, a - b > 0 ? a - b : x + 3]),
+      explain: `The total ${a} + ${b} = ${tot} litres does not change. Afterwards bucket ${n1} has 1 part and bucket ${n2} has ${k} parts, so 1 part = ${tot} ÷ ${k + 1} = ${rem} litres. Poured: ${a} − ${rem} = ${x} litres.`,
+    };
+  });
+  add('5k', 5, (r, lv) => {
+    const ps = r.shuffle([2, 3, 4, 5, 6, 8]), p = ps[0], q = ps[1], t = r.int(2, 8 + lv * 8);
+    const S = (p + q) * t, big = Math.max(p, q) * t;
+    return {
+      text: `The sum of two numbers is ${S}. ${FRW[p][0].toUpperCase() + FRW[p].slice(1)} of the first number equals ${FRW[q]} of the second number. What is the larger of the two numbers?`,
+      ans: big, distract: D(big, [Math.min(p, q) * t, S - t, S / 2]),
+      explain: `Let the common value be t. The first number is ${p}t and the second is ${q}t, so ${p + q}t = ${S} and t = ${t}. The larger number is ${Math.max(p, q)} × ${t} = ${big}.`,
+    };
+  });
+  add('5l', 5, (r, lv) => {
+    const s = r.int(3, 12), k = r.int(2, 4), n = r.int(2, 8), D1 = (k - 1) * (s + n);
+    chk(s + D1 + n === k * (s + n), '5l');
+    return {
+      text: `A father is ${D1} years older than his son. In ${n} years' time the father will be ${timesW(k)} as old as his son. How old is the son now?`,
+      ans: s, distract: D(s, [s + n, D1 / (k - 1), D1 - s]),
+      explain: `The age difference ${D1} never changes. In ${n} years the son's age is 1 part and the father's is ${k} parts, so ${k - 1} parts = ${D1} and 1 part = ${s + n}. The son is now ${s + n} − ${n} = ${s}.`,
+    };
+  });
+  add('5m', 5, (r, lv) => {
+    const L = ['4A', '4B', '4C'], T = r.pick(['trees', 'books', 'flowers']);
+    if (r.chance(0.5)) {
+      const a = r.int(8, 30), b = r.int(8, 30), c = r.int(8, 30), w = r.int(0, 2), v = [a, b, c];
+      const pair = (i, j) => v[i] + v[j];
+      return {
+        text: `Three classes 4A, 4B and 4C collected ${T}. Classes 4A and 4B together collected ${pair(0, 1)}, classes 4B and 4C together collected ${pair(1, 2)}, and classes 4C and 4A together collected ${pair(2, 0)}. How many did class ${L[w]} collect?`,
+        ans: v[w], explain: `Add the three pair totals: each class is counted twice, so the total is ${(pair(0, 1) + pair(1, 2) + pair(2, 0)) / 2}. Subtract the pair that does not include class ${L[w]}: ${(a + b + c)} − ${a + b + c - v[w]} = ${v[w]}.`,
+      };
+    }
+    const a = r.int(10, 40), e1 = r.int(2, 9), e2 = r.int(2, 9), tot = a + (a + e1) + (a + e1 + e2);
+    const w = r.pick([1, 1, 2]);
+    const ans = w === 1 ? a + e1 : a + e1 + e2;
+    return {
+      text: `Three classes 4A, 4B and 4C collected ${tot} ${T} altogether. Class 4B collected ${e1} more than class 4A, and class 4C collected ${e2} more than class 4B. How many did class ${L[w]} collect?`,
+      ans, explain: `If 4A collected x, then 4B has x + ${e1} and 4C has x + ${e1 + e2}. So 3x + ${2 * e1 + e2} = ${tot}, x = ${a}. Class ${L[w]} collected ${ans}.`,
+    };
+  });
+  add('5n', 5, (r, lv) => {
+    const c = [];
+    for (let k = 3; k <= 6; k++) for (let j = 2; j < k; j++) for (let b = 3; b <= 24; b++) { const m = (b * (k - j)) / j; if (Number.isInteger(m) && m >= 2 && m <= 24) c.push({ k, j, b, m }); }
+    const { k, j, b, m } = r.pick(c);
+    chk(k * b === j * (b + m), '5n');
+    return {
+      text: `A box has red and blue marbles. There are ${timesW(k)} as many red marbles as blue marbles. After ${m} more blue marbles are added, there are only ${timesW(j)} as many red marbles as blue marbles. How many red marbles are there?`,
+      ans: k * b, explain: `Let blue = b, so red = ${k}b. After the change ${k}b = ${j} × (b + ${m}), so ${k - j}b = ${j * m} and b = ${b}. Red marbles: ${k} × ${b} = ${k * b}.`,
+    };
+  });
+  add('5o', 5, (r, lv) => {
+    if (lv < 2 && r.chance(0.5)) {
+      const x = r.int(3, 20), b = r.int(10, 50), a = b + 2 * x;
+      return { text: `Basket A has ${a} oranges and basket B has ${b} oranges. How many oranges must be moved from basket A to basket B so that both baskets have the same number?`, ans: x, explain: `The difference is ${a} − ${b} = ${a - b}. Moving half of the difference, ${x}, makes both baskets ${a - x}.` };
+    }
+    const k = r.int(2, 4), b = r.int(5, 20), n = r.int(2, 15), a = k * (b + n) - n;
+    chk(a + n === k * (b + n), '5o');
+    return {
+      text: `Basket A has ${a} oranges and basket B has ${b} oranges. How many oranges must be added to each basket so that basket A then has ${timesW(k)} as many oranges as basket B?`,
+      ans: n, distract: D(n, [a - k * b, (a - b) / (k - 1), n + k]),
+      explain: `Adding the same number to both baskets keeps the difference ${a} − ${b} = ${a - b}. When A is ${timesW(k)} B, the difference is ${k - 1} × B, so B must become ${a - b} ÷ ${k - 1} = ${b + n}. Hence n = ${b + n} − ${b} = ${n}.`,
+    };
+  });
+  add('5p', 5, (r, lv) => {
+    const Q = r.int(10, 20 + lv * 10), p = r.pick([4, 5, 6]), m = r.pick([1, 2, 3]), c = r.int(Math.floor((m * Q) / (p + m)) + 1, Q - 1), S = p * c - m * (Q - c);
+    let cnt = 0; for (let x = 0; x <= Q; x++) if (p * x - m * (Q - x) === S) cnt++;
+    chk(cnt === 1, '5p');
+    return {
+      text: `A test has ${Q} questions and every question must be answered. A correct answer scores ${p} points and a wrong answer loses ${m} point${m > 1 ? 's' : ''}. Ben scored ${S} points. How many questions did he answer correctly?`,
+      ans: c, distract: D(c, [Q - c, c + 1, c - 1]),
+      explain: `If all ${Q} answers were correct he would have ${p * Q} points. Each wrong answer costs ${p} + ${m} = ${p + m} points, so the number of wrong answers is (${p * Q} − ${S}) ÷ ${p + m} = ${Q - c}. Correct: ${Q} − ${Q - c} = ${c}.`,
+    };
+  });
+  add('5q', 5, (r, lv) => {
+    const va = r.int(3, 6), vb = r.int(4, 8), h = r.int(1, 3), t = r.int(2, 4 + lv * 2), D1 = va * (t + h) + vb * t;
+    const [n1, n2] = r.shuffle(NAMES);
+    return {
+      text: `Towns X and Y are ${D1} km apart. ${n1} leaves X for Y at ${va} km/h. ${h} hour${h > 1 ? 's' : ''} later, ${n2} leaves Y for X at ${vb} km/h along the same road. How many hours after ${n2} leaves do they meet?`,
+      ans: t, distract: D(t, [t + h, Math.round(D1 / (va + vb)), t - 1]),
+      explain: `In the first ${h} hour${h > 1 ? 's' : ''}, ${n1} walks ${va * h} km, leaving ${D1 - va * h} km. Together they close the gap at ${va} + ${vb} = ${va + vb} km/h, so it takes ${D1 - va * h} ÷ ${va + vb} = ${t} hours.`,
+    };
+  });
+  add('5r', 5, (r, lv) => {
+    const ra = r.int(10, 40), rb = r.int(10, 40), drain = lv >= 2, rc = drain ? r.int(5, Math.min(ra + rb - 5, 25)) : 0, t = r.int(3, 20 + lv * 10);
+    const net = ra + rb - rc, V = net * t;
+    return {
+      text: drain
+        ? `A tank is empty. Pipe A fills it at ${ra} litres per minute and pipe B at ${rb} litres per minute, while drain C empties it at ${rc} litres per minute. The tank holds ${V} litres. If all three are opened together, how many minutes does it take to fill the tank?`
+        : `A tank holds ${V} litres. Tap A fills it at ${ra} litres per minute and tap B fills it at ${rb} litres per minute. Both taps are opened together on the empty tank. How many minutes does it take to fill it?`,
+      ans: t, distract: D(t, [Math.round(V / (ra + rb)) === t ? t + 3 : Math.round(V / (ra + rb)), t + 2, t - 2]),
+      explain: `Net filling speed = ${ra} + ${rb}${drain ? ` − ${rc}` : ''} = ${net} litres per minute. Time = ${V} ÷ ${net} = ${t} minutes.`,
+    };
+  });
+  add('5s', 5, (r, lv) => {
+    const fs = [[1, 4, 2, 3], [2, 5, 3, 4], [1, 3, 5, 6], [1, 5, 1, 2], [3, 8, 5, 6], [1, 6, 3, 4], [2, 7, 1, 2], [1, 4, 3, 5]];
+    const [p1, q1, p2, q2] = r.pick(fs), L = lcm(q1, q2), cap = L * r.int(1, 2 + lv * 2);
+    const add1 = (cap * p2) / q2 - (cap * p1) / q1;
+    chk(Number.isInteger(add1) && add1 >= 1, '5s');
+    return {
+      text: `A water tank is ${p1}/${q1} full. After ${add1} more litres are poured in, it is ${p2}/${q2} full. How many litres does the tank hold when full?`,
+      ans: cap, distract: D(cap, [add1 * q2, add1 * q1, cap + L]),
+      explain: `${add1} litres is ${p2}/${q2} − ${p1}/${q1} = ${(p2 * q1 - p1 * q2)}/${q1 * q2} of the tank, so the full tank is ${add1} ÷ ${(p2 * q1 - p1 * q2)} × ${q1 * q2} = ${cap} litres.`,
+    };
+  });
+  add('5t', 5, (r, lv) => {
+    const fs = [[3, 8, 2, 5], [1, 4, 1, 3], [2, 7, 1, 2], [1, 3, 2, 5], [3, 10, 1, 4], [1, 2, 1, 5], [2, 9, 1, 3], [1, 6, 3, 8]];
+    const [a, b, c, d] = r.pick(fs), L = lcm(b, d), N = L * r.int(1, 3), m1 = (N * a) / b, m2 = (N * c) / d, left = N - m1 - m2;
+    chk(left > 0, '5t');
+    return {
+      text: `A farmer had some chickens. In the morning he sold ${a}/${b} of all his chickens and in the afternoon he sold ${c}/${d} of all his chickens. He then had ${left} chickens left. How many chickens did he have at the start?`,
+      ans: N, distract: D(N, [m1 + m2, N + L, left * 2]),
+      explain: `He sold ${a}/${b} + ${c}/${d} = ${(a * d + c * b)}/${b * d} of the chickens, so ${(b * d - a * d - c * b)}/${b * d} of them are left. ${left} chickens is that fraction, so the total is ${N}.`,
+    };
+  });
+  add('5u', 5, (r, lv) => {
+    const k = r.pick([2, 3, 4, 5, 6]), m = r.int(6, 20 + lv * 20), L = k * m, ans = 2 * (m + 1);
+    return {
+      text: `A straight road is ${L} m long. Trees are planted on both sides of the road, one every ${k} m, with a tree at both ends of each side. How many trees are planted altogether?`,
+      ans, distract: D(ans, [m + 1, 2 * m, ans + 2]),
+      explain: `On one side there are ${L} ÷ ${k} = ${m} gaps, so ${m} + 1 = ${m + 1} trees. Both sides: 2 × ${m + 1} = ${ans}.`,
+    };
+  });
+  add('5v', 5, (r, lv) => {
+    const cps = [[1, 2], [2, 3], [3, 4], [3, 5], [4, 5], [2, 5], [5, 6], [3, 7]];
+    const [p, q] = r.pick(cps), t = r.int(3, 10 + lv * 6), e = (q - p) * t, k = r.int(1, p * t - 1), d = q * t - k, n = d - e;
+    chk(n >= 1 && (n + k) * q === (d + k) * p, '5v');
+    return {
+      text: `The numerator of a fraction is ${e} less than its denominator. If ${k} is added to both the numerator and the denominator, the fraction becomes ${p}/${q}. What is the denominator of the original fraction?`,
+      ans: d, distract: D(d, [n, d + k, q * t]),
+      explain: `The difference ${e} stays the same after adding ${k} to both. In ${p}/${q} the difference is ${q - p} parts, so 1 part = ${e} ÷ ${q - p} = ${t}. The new denominator is ${q} × ${t} = ${q * t}, so the original denominator is ${q * t} − ${k} = ${d}.`,
+    };
+  });
+
+  /* ---- 6. Geometry ---- */
+  add('6i', 6, (r, lv) => {
+    const tab = {};
+    for (let w = 1; w <= 9; w++) for (let dg = 1; dg <= 9; dg++) { const P = 2 * (w + 10 * dg + w); (tab[P] = tab[P] || []).push([w, dg]); }
+    const uniq = Object.keys(tab).filter((P) => tab[P].length === 1);
+    const P = Number(r.pick(uniq)), [w, dg] = tab[P][0], L = 10 * dg + w;
+    return {
+      text: `The width of a rectangle is a one-digit number of cm. Writing a digit in front of the width gives the length (for example, width 7 and length 37). The perimeter is ${P} cm. What is the area of the rectangle in cm²?`,
+      ans: w * L, distract: D(w * L, [w * (L + 10), (w + 1) * L, w * L + 2 * w]),
+      explain: `Length = 10 × digit + width, so the perimeter is 2 × (2 × width + 10 × digit) = ${P}, i.e. 2 × width + 10 × digit = ${P / 2}. The only possibility is width ${w} and digit ${dg}, length ${L}. Area = ${w} × ${L} = ${w * L}.`,
+    };
+  });
+  add('6j', 6, (r, lv) => {
+    const k = r.pick([3, 4, 5]), a = r.pick(k === 3 ? [2, 3, 4, 5, 6, 7, 8] : k === 4 ? [3, 6, 9, 12] : [2, 4, 6, 8, 10]);
+    const w = (2 * a) / (k - 1), l = k * w;
+    chk(l - a === w + a, '6j');
+    const area = r.chance(0.5);
+    return {
+      text: `The length of a rectangle is ${k} times its width. If the length is decreased by ${a} cm and the width is increased by ${a} cm, the rectangle becomes a square. What is the ${area ? 'area' : 'perimeter'} of the original rectangle?`,
+      ans: area ? l * w : 2 * (l + w), distract: D(area ? l * w : 2 * (l + w), area ? [(l - a) * (l - a), l * w + a * a, 2 * l * w] : [4 * (w + a), 2 * (l + w) + 2 * a, l + w]),
+      explain: `The side of the new square is both ${k}w − ${a} and w + ${a}, so ${k - 1}w = ${2 * a} and w = ${w}, l = ${l}. ${area ? `Area = ${l} × ${w} = ${l * w}.` : `Perimeter = 2 × (${l} + ${w}) = ${2 * (l + w)}.`}`,
+    };
+  });
+  add('6k', 6, (r, lv) => {
+    const l = r.int(8, 30), w = r.int(5, l - 1);
+    if (r.chance(0.5)) {
+      const x = r.int(2, 6), ans = (l + 2 * x) * (w + 2 * x) - l * w;
+      return { text: `A rectangular garden is ${l} m long and ${w} m wide. It is widened by ${x} m on every side, so the new garden is still a rectangle. By how many m² does its area increase?`, ans, explain: `New size: ${l + 2 * x} × ${w + 2 * x} = ${(l + 2 * x) * (w + 2 * x)} m². Old area ${l * w} m². Increase: ${ans} m².` };
+    }
+    const a = r.int(2, 8), b = r.int(2, 8), ans = (l + a) * (w + b) - l * w;
+    return { text: `A rectangular garden is ${l} m long and ${w} m wide. Its length is extended by ${a} m and its width by ${b} m. By how many m² does its area increase?`, ans, distract: D(ans, [a * w + b * l, a * b, (a + b) * 2]), explain: `New area (${l} + ${a}) × (${w} + ${b}) = ${(l + a) * (w + b)}; old area ${l * w}. The increase is ${ans} m².` };
+  });
+  add('6l', 6, (r, lv) => {
+    const svg = '<svg viewBox="0 0 200 120" width="200" height="120" stroke="#334" stroke-width="2" fill="none"><polygon points="100,8 190,60 100,112 10,60"/><line x1="100" y1="8" x2="100" y2="112" stroke-dasharray="5 4"/><line x1="10" y1="60" x2="190" y2="60" stroke-dasharray="5 4"/></svg>';
+    let d1, d2;
+    do { d1 = r.int(4, 10 + lv * 6); d2 = r.int(4, 10 + lv * 6); } while ((d1 * d2) % 2 !== 0 || d1 === d2);
+    const A = (d1 * d2) / 2;
+    if (lv < 2) return { text: `A rhombus has diagonals of ${d1} cm and ${d2} cm. What is its area in cm²?`, svg, ans: A, explain: `Area = ${d1} × ${d2} ÷ 2 = ${A}.` };
+    if (lv === 2) return { text: `A rhombus has area ${A} cm² and one diagonal of ${d1} cm. How long is the other diagonal in cm?`, svg, ans: d2, explain: `Area = d1 × d2 ÷ 2, so d2 = 2 × ${A} ÷ ${d1} = ${d2}.` };
+    const big = Math.max(d1, d2), small = Math.min(d1, d2);
+    return { text: `The two diagonals of a rhombus add up to ${big + small} cm and differ by ${big - small} cm. What is the area of the rhombus in cm²?`, svg, ans: A, explain: `The diagonals are (${big + small} + ${big - small}) ÷ 2 = ${big} cm and (${big + small} − ${big - small}) ÷ 2 = ${small} cm. Area = ${big} × ${small} ÷ 2 = ${A}.` };
+  });
+  add('6m', 6, (r, lv) => {
+    const w = r.int(5, 18), l = r.int(w + 3, w + 20);
+    if (l === 2 * w) return { text: 'A square has side 9 cm. What is its area in cm²?', ans: 81, explain: '9 × 9 = 81.' };
+    const P = 2 * (l + w), T = P + 2 * w;
+    chk(((T - P) / 2) === w, '6m');
+    return {
+      text: `A rectangular field has perimeter ${P} m. It is divided by a straight line into a square field and a smaller rectangular field. The perimeters of the two small fields add up to ${T} m. What is the area of the original field in m²?`,
+      ans: l * w, distract: D(l * w, [w * w, (l - w) * w, (l + 1) * w]),
+      explain: `The dividing line is counted twice in the two small perimeters, so it is (${T} − ${P}) ÷ 2 = ${w} m long: this is the side of the square and the width of the field. The length is ${P} ÷ 2 − ${w} = ${l} m. Area = ${l} × ${w} = ${l * w}.`,
+    };
+  });
+  add('6n', 6, (r, lv) => {
+    const S = r.int(8, 24), b = r.int(1, Math.floor((S - 2) / 2)), s = S - 2 * b, ans = S * S - s * s;
+    const px = 140, sc = px / S, bw = b * sc;
+    const svg = `<svg viewBox="0 0 150 150" width="150" height="150" stroke="#334" stroke-width="2"><rect x="5" y="5" width="${px}" height="${px}" fill="#9db4ff"/><rect x="${5 + bw}" y="${5 + bw}" width="${px - 2 * bw}" height="${px - 2 * bw}" fill="#fff"/></svg>`;
+    return {
+      text: `A square tile of side ${S} cm has a white square hole in the middle. The shaded border is ${b} cm wide on every side. What is the area of the shaded border in cm²?`,
+      svg, ans, distract: D(ans, [S * S - (S - b) * (S - b), 4 * b * S, 4 * S * b - 4 * b]),
+      explain: `The white square has side ${S} − 2 × ${b} = ${s} cm. Shaded area = ${S}² − ${s}² = ${S * S} − ${s * s} = ${ans}.`,
+    };
+  });
+
+  /* ---- 7. Counting ---- */
+  add('7i', 7, (r, lv) => {
+    const k = lv < 2 ? 3 : lv === 2 ? 4 : r.pick([4, 5]), a = r.int(1, 9);
+    let b = r.int(0, 9); if (b === a) b = (a % 9) + 1;
+    const pat = `${a}${b}`, lo = Math.pow(10, k - 1), hi = Math.pow(10, k) - 1;
+    let c = 0;
+    for (let n = lo; n <= hi; n++) if (String(n).includes(pat)) c++;
+    return {
+      text: `How many ${k}-digit numbers have the digit ${b} written immediately after the digit ${a}? (So the number contains "${pat}" somewhere, for example ${k === 3 ? '1' + pat : k === 4 ? '2' + pat + '1' : '3' + pat + '12'}.)`,
+      ans: c, explain: `Treat "${pat}" as one block. The block can start in ${k - 1} different positions; fill the remaining ${k - 2} place${k > 3 ? 's' : ''} with digits (the first digit cannot be 0) and avoid counting a number twice. Total: ${c}.`,
+    };
+  });
+  add('7j', 7, (r, lv) => {
+    const n = r.int(4, 5 + lv), nm = r.shuffle(NAMES).slice(0, n);
+    let c = 0;
+    perms(nm.map((_, i) => i)).forEach((p) => { if (Math.abs(p.indexOf(0) - p.indexOf(1)) === 1) c++; });
+    return {
+      text: `${n} friends (${nm.join(', ')}) stand in a line for a photo. ${nm[0]} and ${nm[1]} insist on standing next to each other. In how many different orders can the line be arranged?`,
+      ans: c, explain: `Glue ${nm[0]} and ${nm[1]} together as one block: there are ${n - 1} objects to arrange in ${n - 1}! ways, and the two friends can swap inside the block (× 2). Total ${c}.`,
+    };
+  });
+
+  /* ---- 8. Logic ---- */
+  add('8g', 8, (r, lv) => {
+    const m = r.pick([[7, 'day of the week'], [12, 'month of the year']]), per = r.int(2, 5), n = m[0] * (per - 1) + r.int(1, m[0]);
+    const ans = Math.ceil(n / m[0]);
+    return {
+      text: `There are ${n} children in a school. What is the largest number k for which we can be sure that at least k of them were born in the same ${m[1]}?`,
+      ans, explain: `If at most ${ans - 1} children were born in each of the ${m[0]} possible ones, there would be at most ${m[0] * (ans - 1)} children, which is fewer than ${n}. So some ${m[1]} has at least ${ans} children.`,
+    };
+  }, { minLv: 2 });
+
+  /* ---- 9. Time ---- */
+  add('9f', 9, (r, lv) => {
+    const dd = (d, m) => MDAYS.slice(0, m).reduce((a, b) => a + b, 0) + d;
+    const m1 = r.int(2, 11), m2 = r.int(2, 11);
+    if (m1 === m2) return { text: 'Today is Monday. What day of the week will it be in 14 days?', ans: 'Monday', distract: ['Tuesday', 'Sunday', 'Wednesday'], explain: '14 days is exactly 2 weeks.' };
+    const d1 = r.int(1, 28), d2 = r.int(1, 28), w = r.int(0, 6);
+    const diff = dd(d2, m2) - dd(d1, m1), idx = (((w + diff) % 7) + 7) % 7, ans = DAYS[idx];
+    return {
+      text: `In a certain year, ${d1} ${MONTHS[m1]} is a ${DAYS[w]}. What day of the week is ${d2} ${MONTHS[m2]} in the same year? (Both dates are after February.)`,
+      ans, distract: [DAYS[(idx + 1) % 7], DAYS[(idx + 6) % 7], DAYS[(idx + 2) % 7]],
+      explain: `The two dates are ${Math.abs(diff)} days apart. ${Math.abs(diff)} = 7 × ${Math.floor(Math.abs(diff) / 7)} + ${Math.abs(diff) % 7}, so we move ${diff >= 0 ? 'forward' : 'back'} ${Math.abs(diff) % 7} day(s) in the week from ${DAYS[w]} to ${ans}.`,
+    };
+  }, { fillOk: false });
+  add('9g', 9, (r, lv) => {
+    const yr = r.pick([2024, 2025]), m = r.int(0, 11), d = r.int(1, MDAYS[m]), n = r.int(5, 25 + lv * 30);
+    const end = new Date(Date.UTC(yr, m, d + n)), f = (x) => `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`;
+    const ans = f(end), alt = [1, -1, 2, -2].map((k) => f(new Date(Date.UTC(yr, m, d + n + k))));
+    return {
+      text: `A family checks into a hotel on ${d} ${MONTHS[m]} ${yr} and stays for ${n} nights. On which date do they check out? (${yr} ${yr === 2024 ? 'is' : 'is not'} a leap year.)`,
+      ans, distract: alt.filter((x) => x !== ans).slice(0, 3), explain: `Counting ${n} days forward from ${d} ${MONTHS[m]} ${yr}, month lengths included, gives ${ans}.`,
+    };
+  }, { fillOk: false });
+  add('9h', 9, (r, lv) => {
+    const b = r.pick([3, 4, 5, 6, 8, 12]), a = r.int(1, b - 1), kk = r.int(Math.ceil(24 / b), Math.floor(130 / b)), trip = b * kk;
+    const dep = r.int(10, 15) * 60 + r.pick([0, 5, 10, 15, 20, 30, 40, 45]), t = dep + a * kk, ans = hhmm(t);
+    const th = Math.floor(trip / 60), tm = trip % 60;
+    const dur = `${th ? th + ' hour' + (th > 1 ? 's' : '') : ''}${th && tm ? ' ' : ''}${tm ? tm + ' minutes' : ''}`;
+    const ds = [dep + (b - a) * kk, dep + trip, t + kk, t - kk, t + 10, t - 10, t + 60, t - 5].map(hhmm).filter((x) => x !== ans);
+    return {
+      text: `A ferry leaves the harbour at ${Math.floor(dep / 60)}:${String(dep % 60).padStart(2, '0')} and the whole trip takes ${dur}. After ${a}/${b} of the trip the captain makes a radio call. At what time is the call? Write the answer as 4 digits (for example 1330 for 1:30 p.m.).`,
+      ans, distract: Array.from(new Set(ds)).slice(0, 3),
+      explain: `${a}/${b} of ${trip} minutes = ${a} × ${kk} = ${a * kk} minutes. Add that to the departure time: ${ans}.`,
+    };
+  }, { minLv: 2 });
+
+  /* ---- 10. Data ---- */
+  add('10d', 10, (r, lv) => {
+    const m1 = r.int(2, 4), m2 = r.int(2, 4), parts = 1 + m1 + m1 * m2;
+    let x;
+    do { x = r.int(2, 8 + lv * 8); } while ((x * parts) % 3 !== 0);
+    const A = (x * parts) / 3, big = x * m1 * m2;
+    chk(x + x * m1 + big === 3 * A, '10d');
+    return {
+      text: `The average of three numbers is ${A}. The second number is ${timesW(m1)} the first number and the third number is ${timesW(m2)} the second number. What is the largest of the three numbers?`,
+      ans: big, distract: D(big, [x * m1, A * 3 - x, x]),
+      explain: `The three numbers add up to 3 × ${A} = ${3 * A}. If the first is x, the numbers are x, ${m1}x and ${m1 * m2}x, so ${parts}x = ${3 * A} and x = ${x}. The largest is ${m1 * m2} × ${x} = ${big}.`,
+    };
+  });
+  add('10e', 10, (r, lv) => {
+    const n = r.int(4, 7), c = [];
+    for (let b = 8; b <= 40; b++) for (let x = 1; x <= 60; x++) { if ((x + (n - 1) * b) % n === 0 && (x + (n - 1) * b) / n !== b) c.push([b, x]); }
+    const [b, x] = r.pick(c), a = (x + (n - 1) * b) / n;
+    chk(n * a - (n - 1) * b === x, '10e');
+    return {
+      text: `The average of ${n} numbers is ${a}. When one of the numbers is removed, the average of the remaining ${n - 1} numbers is ${b}. What number was removed?`,
+      ans: x, distract: D(x, [a, b, Math.abs(a - b)]),
+      explain: `All ${n} numbers add up to ${n} × ${a} = ${n * a}. The remaining ${n - 1} add up to ${n - 1} × ${b} = ${(n - 1) * b}. The removed number is ${n * a} − ${(n - 1) * b} = ${x}.`,
+    };
+  });
+
+  /* ---- 11. Bonus ---- */
+  add('11g', 11, (r, lv) => {
+    const a = r.int(12, 99), t = r.int(1, 9);
+    let t2 = r.int(1, 9); if (t2 === t) t2 = (t % 9) + 1;
+    const u = r.int(0, 9), b = 10 * t + u, W = a * (10 * t2 + u), ans = a * b;
+    chk(W - 10 * (t2 - t) * a === ans, '11g');
+    return {
+      text: `Mia had to multiply ${a} by a two-digit number. She misread its tens digit ${t} as ${t2}, and her answer was ${W}. What is the correct product?`,
+      ans, distract: D(ans, [W + 10 * (t2 - t) * a, W - 10 * a, W]),
+      explain: `Misreading the tens digit changed the number by ${Math.abs(t2 - t)} × 10 = ${Math.abs(t2 - t) * 10}, so her product was off by ${a} × ${Math.abs(t2 - t) * 10} = ${a * Math.abs(t2 - t) * 10}. Correct product: ${W} ${t2 > t ? '−' : '+'} ${a * Math.abs(t2 - t) * 10} = ${ans}.`,
+    };
+  });
+  add('11h', 11, (r, lv) => {
+    const m = r.int(3, 6), ds = Array.from({ length: m }, (_, i) => (i === 0 ? r.int(1, 9) : r.int(1, 9)));
+    const N = BigInt(ds.map((d) => String(d).repeat(3)).join('')), Q = N / 111n;
+    chk(Q * 111n === N, '11h');
+    const qs = Q.toString(), byDigits = r.chance(0.5);
+    return {
+      text: `The number ${N} is divided by 111. ${byDigits ? 'How many digits does the quotient have?' : 'What is the sum of the digits of the quotient?'}`,
+      ans: byDigits ? qs.length : digits(qs).reduce((a, c) => a + c, 0),
+      explain: `${N} = 111 × ${qs}: each block of three equal digits ddd is d × 111, so the quotient is ${qs}. ${byDigits ? `It has ${qs.length} digits.` : `Its digits add up to ${digits(qs).reduce((a, c) => a + c, 0)}.`}`,
+    };
+  });
+  let bagCache = null;
+  add('11i', 11, (r, lv) => {
+    if (!bagCache) {
+      bagCache = [];
+      for (let a = 1; a <= 7; a++) for (let b = 1; b <= 7; b++) for (let c = 1; c <= 7; c++) for (let d = 1; d <= 7; d++) {
+        if (a * d <= b * c || gcd(a, b) !== 1 || gcd(c, d) !== 1) continue;
+        for (let m = 2; m <= 9; m++) {
+          const num = m * (a + b) * (c + d), den = a * d - b * c;
+          if (num % den) continue;
+          const T = num / den;
+          if (T % (a + b) === 0 && T % (c + d) === 0 && T <= 400) bagCache.push({ a, b, c, d, m, T });
+        }
+      }
+    }
+    const { a, b, c, d, m, T } = r.pick(bagCache), A = (T * a) / (a + b), B = T - A;
+    chk(A - m > 0 && (A - m) * (c + d) === T * c, '11i');
+    const it = r.pick(['corn cobs', 'apples', 'sweets']);
+    const askA = r.chance(0.5);
+    return {
+      text: `Two bags contain ${it} in the ratio ${a} : ${b}. After ${m} ${it} are moved from the first bag to the second bag, the ratio becomes ${c} : ${d}. ${askA ? 'How many were in the first bag at the start?' : `How many ${it} are there altogether?`}`,
+      ans: askA ? A : T, distract: D(askA ? A : T, [A - m, B, T + m]),
+      explain: `The total ${T} stays the same. At the start the first bag is ${a}/${a + b} of the total = ${A}; afterwards it is ${c}/${c + d} of the total = ${A - m}. The ${m} moved ${it} are the difference: ${a}/${a + b} − ${c}/${c + d} = ${a * (c + d) - c * (a + b)}/${(a + b) * (c + d)} of the total. So the total is ${T}, and the first bag had ${A}.`,
+    };
   });
 
   /* ---------- exports ---------- */

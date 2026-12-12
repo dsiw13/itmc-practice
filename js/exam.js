@@ -1,7 +1,7 @@
 /* Question builder, exam blueprints, practice sets, scoring */
 (function (g) {
   const ITMC = (g.ITMC = g.ITMC || {});
-  const L = 'ABCD';
+  const L = 'ABCDEFGH';
 
   /* Scoring per ITMC 2024–2027 structure (max 175) */
   ITMC.PARTS = {
@@ -96,9 +96,22 @@
     { id: 'mock4', title: 'Mock exam 4', desc: 'Full 90-minute practice paper.', seed: 404 },
     { id: 'mock5', title: 'Mock exam 5', desc: 'Full 90-minute practice paper.', seed: 505 },
     { id: 'mock6', title: 'Mock exam 6', desc: 'Full 90-minute practice paper.', seed: 606 },
+    { id: 'official2019', title: 'Official ITMC 2019 (Grade 4)', desc: 'The real 2019 national paper (29 questions + 1 bonus). Questions 1-29 are the same as Past paper 1.', paper: 'official2019' },
+    { id: 'paper1', title: 'Past paper 1', desc: 'Real ITMC 2018 Preliminary paper (CodeMath collection), with figures.', paper: 'paper1' },
+    { id: 'paper2', title: 'Past paper 2', desc: 'Real past ITMC Grade 4 paper (CodeMath collection).', paper: 'paper2' },
+    { id: 'paper3', title: 'Past paper 3', desc: 'Real past ITMC Grade 4 paper (CodeMath collection); multi-part items adapted to one answer.', paper: 'paper3' },
+    { id: 'paper4', title: 'Past paper 4', desc: 'Real past ITMC Grade 4 paper (CodeMath collection); multi-part items adapted to one answer.', paper: 'paper4' },
   ];
   ITMC.getExam = (id) => ITMC.EXAMS.find((e) => e.id === id);
-  ITMC.questionsOf = (exam, seed, avoid) => ITMC.buildExam(seed === undefined ? exam.seed : seed, exam.bp, avoid);
+  /* Real past papers (static data in js/papers/*.js) -> the same question objects the generators produce */
+  ITMC.paperQuestions = function (key) {
+    return ((ITMC.PAPERS || {})[key] || []).map((p) => {
+      const q = { gen: 'paper', topic: p.topic, lv: 0, text: p.text, svg: '', img: p.img || '', explain: p.explain || '', ans: String(p.ans), type: p.type, part: p.part, no: p.no, id: `${key}-q${p.no}` };
+      if (p.type === 'mc') q.options = p.options.slice(); else q.hint = 'Type your answer';
+      return q;
+    });
+  };
+  ITMC.questionsOf = (exam, seed, avoid) => (exam.paper ? ITMC.paperQuestions(exam.paper) : ITMC.buildExam(seed === undefined ? exam.seed : seed, exam.bp, avoid));
 
   /* Practice set for a topic: cycles generators with rising difficulty */
   ITMC.practiceSet = function (topic, round, n) {

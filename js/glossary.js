@@ -38,6 +38,24 @@
     ['pattern', 'Quy luật / mẫu: điều lặp lại hoặc tuân theo một quy tắc.', 'The beads follow a repeating pattern.'],
     ['equal', 'Bằng nhau: cùng giá trị hoặc cùng kích thước.', 'The strip is cut into equal parts.'],
     ['estimate', 'Ước lượng: tìm đáp án gần đúng.', 'Estimate 398 × 5.'],
+    ['arithmetic sequence', 'Dãy số cộng (dãy cách đều): hai số liên tiếp hơn kém nhau một số cố định.', 'The numbers 4, 7, 10, 13, … form an arithmetic sequence.'],
+    ['geometric sequence', 'Dãy cấp số nhân: mỗi số bằng số liền trước nhân với một số cố định.', 'In the geometric sequence 2, 6, 18, …, each term is 3 times the previous term.'],
+    ['element / member', 'Phần tử / thành viên: một số (hoặc một đối tượng) thuộc dãy hay nhóm; cũng gọi là số hạng.', 'Each element of the sequence is a whole number.'],
+    ['value / result', 'Giá trị / kết quả: số nhận được sau khi tính.', 'What is the value of 1 + 22 + 333?'],
+    ['calculate', 'Tính: thực hiện phép tính để tìm kết quả.', 'Calculate the area of the rectangle.'],
+    ['operation', 'Phép tính: cộng, trừ, nhân, chia.', 'Which operation should be used first?'],
+    ['multiplication', 'Phép nhân.', 'Use multiplication to find the total number of cards.'],
+    ['distributive property', 'Tính chất phân phối: a × (b + c) = a × b + a × c.', 'Use the distributive property to calculate 25 × 12.'],
+    ['define / symbol', 'Định nghĩa / kí hiệu: quy ước một kí hiệu mới cho một phép tính.', 'Define a ⊕ b = a × 2 + b. Find 3 ⊕ 5.'],
+    ['constant', 'Hằng số: số cố định, không thay đổi.', 'The same constant is added to each number.'],
+    ['positive integer', 'Số nguyên dương: 1, 2, 3, …', 'a and b are positive integers.'],
+    ['plus / minus', 'Cộng / trừ (dấu + và dấu −).', 'Five plus three minus two equals 6.'],
+    ['units digit / tens digit / last digit', 'Chữ số hàng đơn vị / hàng chục / chữ số tận cùng (bên phải nhất).', 'What is the last digit of 3 × 7 × 9?'],
+    ['first / last', 'Đầu tiên / cuối cùng.', 'The first number is 5 and the last number is 29.'],
+    ['middle', 'Ở chính giữa: nằm giữa đầu và cuối.', 'Find the middle number of three consecutive numbers.'],
+    ['smaller / larger', 'Nhỏ hơn / lớn hơn: so sánh hai đại lượng.', 'The larger number is 6 more than the smaller number.'],
+    ['minimum / maximum / greatest', 'Nhỏ nhất / lớn nhất (cũng dùng greatest): giá trị bé nhất hoặc lớn nhất có thể.', 'What is the possible maximum change that Tom can get?'],
+    ['group', 'Nhóm: tập hợp các người hay vật được xếp chung.', 'The 32 teams were drawn into 8 groups.'],
     // Words used in word problems
     ['both ends', 'Hai đầu: vị trí đầu tiên và cuối cùng của một đoạn hay con đường. Nếu trồng cây ở cả hai đầu thì số cây nhiều hơn số khoảng cách 1.', 'Trees are planted 5 m apart along a 100 m road, with a tree at both ends.'],
     ['apart', 'Cách nhau: cách nhau một khoảng nhất định.', 'The poles are 4 m apart.'],
@@ -58,6 +76,22 @@
     ['without looking', 'Không nhìn: lấy ngẫu nhiên nên không thể chọn màu.', 'A ball is taken from the bag without looking.'],
     ['finished before / after', 'Về đích trước / sau: dùng để xếp thứ tự các vận động viên hay sự kiện.', 'Ann finished before Ben.'],
     ['tells the truth / lies', 'Nói thật / nói dối: người nói thật chỉ nói điều đúng; người nói dối chỉ nói điều sai.', 'Exactly one of them lies.'],
+    ['later / ago / now', 'Sau (một khoảng thời gian) / cách đây, trước đây / hiện tại.', 'Three years later, the son will be 12. Four years ago, he was 5.'],
+    ['originally', 'Ban đầu: lúc trước khi có thay đổi.', 'How many sweets were in the box originally?'],
+    ['given that', 'Biết rằng: điều kiện cho trước của bài.', 'Given that the first number is 12, find the largest number.'],
+    ['in total', 'Tổng số: tất cả cộng lại (giống altogether).', 'Both teams scored 3 goals in total.'],
+    ['assume / assumption', 'Giả sử / giả thiết: coi một điều là đúng để suy luận.', 'Assume all the animals are chickens.'],
+    ['insufficient / excessive', 'Thiếu (không đủ) / thừa ra (nhiều hơn cần).', 'There are insufficient chairs, so 4 students must stand.'],
+    ['guarantee / ensure / make sure / assure', 'Đảm bảo, chắc chắn: bảo đảm điều đó xảy ra dù trường hợp xấu nhất.', 'How many squares must Turn 1 put in to guarantee a win?'],
+    ['exist', 'Tồn tại: có thật, có thể xảy ra.', 'Does such a number exist?'],
+    ['choose / draw', 'Chọn / lấy ra (rút ra) một hay nhiều vật.', 'How many beads must be drawn to guarantee two of the same colour?'],
+    ['at random / randomly', 'Ngẫu nhiên: chọn mà không nhìn, mỗi khả năng đều như nhau.', 'A student is selected at random.'],
+    ['with repetition / without repetition', 'Được lặp lại / không được lặp lại: có hay không được dùng cùng một chữ số (vật) nhiều lần.', 'How many 3-digit numbers can be formed without repetition?'],
+    ['way / route', 'Cách đi / đường đi từ nơi này đến nơi khác.', 'How many ways are there to go from A to B?'],
+    ['move up / move right', 'Đi lên trên / đi sang phải: các bước di chuyển trên lưới.', 'Each move is one step up or one step to the right.'],
+    ['step', 'Bậc thang / bước đi.', 'Mia climbs the stairs, going up 1 or 2 steps each time.'],
+    ['work backwards', 'Suy ngược từ cuối (inverse): làm các phép tính ngược để tìm số ban đầu.', 'Work backwards from the end to find the original number.'],
+    ['cut into', 'Cắt thành: chia một hình thành các phần nhỏ hơn.', 'Anna cuts a square into two smaller rectangles.'],
     // Geometry
     ['perimeter', 'Chu vi: tổng độ dài đường bao quanh một hình.', 'A rectangle is 8 cm long and 5 cm wide. Its perimeter is 26 cm.'],
     ['area', 'Diện tích: phần mặt phẳng mà hình chiếm, đo bằng đơn vị vuông.', 'The area of the rectangle is 40 cm².'],
@@ -75,6 +109,12 @@
     ['shaded', 'Phần tô màu: phần được tô để đánh dấu trong hình.', 'What is the area of the shaded region?'],
     ['overlap', 'Chồng lên nhau: phủ lên cùng một phần diện tích.', 'The two squares overlap.'],
     ['grid', 'Lưới ô vuông: mẫu các ô vuông tạo bởi các đường ngang và dọc.', 'How many rectangles are in this 3 by 4 grid?'],
+    ['side length', 'Độ dài cạnh.', 'A square has side length 9 cm.'],
+    ['horizontal line / vertical line', 'Đường nằm ngang / đường thẳng đứng.', 'Draw 3 horizontal lines and 4 vertical lines.'],
+    ['cuboid', 'Hình hộp chữ nhật: khối có sáu mặt là hình chữ nhật.', 'The cuboid is 5 cm long, 4 cm wide and 3 cm high.'],
+    ['3D shape', 'Hình khối 3 chiều (ví dụ hình lập phương, hình hộp chữ nhật).', 'Which 3D shape is made of six squares?'],
+    ['surface area', 'Diện tích toàn phần: tổng diện tích tất cả các mặt của khối.', 'Find the surface area of the cube.'],
+    ['front face / back face / top face / bottom face / side face', 'Mặt trước / mặt sau / mặt trên / mặt dưới / mặt bên (trái, phải) của khối.', 'The top face of the cube is painted red.'],
     // Time & measurement
     ['leap year', 'Năm nhuận: năm có 366 ngày (tháng 2 có 29 ngày).', '2028 is a leap year.'],
     ['a.m. / p.m.', 'a.m. là trước 12 giờ trưa (sáng); p.m. là sau 12 giờ trưa (chiều, tối).', 'The film starts at 7:30 p.m.'],
@@ -86,8 +126,12 @@
   ];
 
   /* ---- find glossary terms inside a question so they can be tapped for an explanation ---- */
-  const STOP = new Set(['after', 'hour', 'per', 'a.m.', 'p.m.']);
-  const ALIAS = { 'telling the truth': 'tells the truth / lies', 'tell the truth': 'tells the truth / lies', lying: 'tells the truth / lies', lies: 'tells the truth / lies', divisible: 'divisible by', 'twice as': 'twice / three times as many', 'three times as': 'twice / three times as many', 'times as many': 'twice / three times as many', 'worst case': 'to be sure', 'divided by': 'divisor' };
+  /* STOP: everyday words that stay in the Glossary page but are never highlighted inside questions */
+  const STOP = new Set(['after', 'hour', 'per', 'a.m.', 'p.m.',
+    'now', 'later', 'ago', 'first', 'last', 'even', 'odd', 'plus', 'minus', 'group', 'equal', 'middle', 'choose', 'draw',
+    'way', 'step', 'front', 'back', 'move', 'exist', 'smaller', 'larger', 'calculate', 'define', 'symbol', 'value', 'result',
+    'element', 'member', 'constant', 'side face']);
+  const ALIAS = { divisibility: 'divisible by', 'be sure': 'to be sure', largest: 'smallest / largest possible', 'telling the truth': 'tells the truth / lies', 'tell the truth': 'tells the truth / lies', lying: 'tells the truth / lies', lies: 'tells the truth / lies', divisible: 'divisible by', 'twice as': 'twice / three times as many', 'three times as': 'twice / three times as many', 'times as many': 'twice / three times as many', 'worst case': 'to be sure', 'divided by': 'divisor' };
   let index = null;
   function build() {
     const map = {}; // variant (lower case) -> glossary index

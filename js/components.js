@@ -97,7 +97,7 @@
     /* opts: { q, mode:'exam'|'practice'|'review', value, onChange, badge } */
     setup(opts) {
       this.q = opts.q; this.mode = opts.mode; this.value = opts.value; this.onChange = opts.onChange || (() => {});
-      const q = this.q, L = 'ABCD';
+      const q = this.q, L = 'ABCDEFGH';
       this.classList.add('q-card');
       this.innerHTML = `
         <div class="q-head">
@@ -108,6 +108,7 @@
         </div>
         <p class="q-prompt">${this.mode === 'exam' ? esc(q.text) : ITMC.highlight(q.text)}</p>
         ${q.svg ? `<div class="q-fig">${q.svg}</div>` : ''}
+        ${q.img ? `<div class="q-fig"><img src="${esc(q.img)}" alt="Figure for this question"></div>` : ''}
         <div class="q-answer"></div>
         <div class="q-actions"></div>
         <div class="q-feedback" hidden></div>
