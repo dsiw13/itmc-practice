@@ -136,16 +136,21 @@
   }
 
   function pageExams() {
-    $app.innerHTML = `<h1>Mock exams</h1><p class="muted">Each paper follows the ITMC structure: Part 1 (12 questions), Part 2 (12), Part 3 (5 fill-in) and 1 bonus. 90 minutes. Results are saved.</p>
-      <div class="grid">${ITMC.EXAMS.map((e) => {
-        const at = mine().filter((a) => a.examId === e.id), run = S.runs[e.id];
-        const best = at.length ? Math.max(...at.map((a) => a.score)) : null;
-        const left = run && run.timed ? ITMC.EXAM_MINUTES * 60 - (Date.now() - run.start) / 1000 : null;
-        return `<div class="card exam"><h3>${esc(e.title)}</h3><p class="muted">${esc(e.desc)}</p>
+    const card = (e) => {
+      const real = !!e.paper, at = mine().filter((a) => a.examId === e.id), run = S.runs[e.id];
+      const best = at.length ? Math.max(...at.map((a) => a.score)) : null;
+      const left = run && run.timed ? ITMC.EXAM_MINUTES * 60 - (Date.now() - run.start) / 1000 : null;
+      return `<div class="card exam ${real ? 'real' : 'gen'}"><h3>${esc(e.title)} ${real ? '<span class="tag new">NEW · real paper</span>' : '<span class="tag old">Generated</span>'}</h3><p class="muted">${esc(e.desc)}</p>
           ${best !== null ? `<p>Best score: <b>${fmt(best)}</b>/175 · attempts: ${at.length}</p>` : ''}
           <a class="btn primary" href="#/itmc/exam/${e.id}">${run ? `Resume${left !== null ? ` (${mmss(left)} left)` : ''}` : 'Start'}</a>
           ${at.length ? `<details><summary>History</summary><ul class="hist">${at.slice().reverse().map((a) => `<li>${new Date(a.ts).toLocaleString('en-GB')} · ${esc(a.name || '—')} · <b>${fmt(a.score)}</b> points · <a href="#/itmc/review/${a.id}">review</a></li>`).join('')}</ul></details>` : ''}</div>`;
-      }).join('')}</div>`;
+    };
+    const real = ITMC.EXAMS.filter((e) => e.paper), gen = ITMC.EXAMS.filter((e) => !e.paper);
+    $app.innerHTML = `<h1>Mock exams</h1><p class="muted">Each paper follows the ITMC structure: Part 1 (12 questions), Part 2 (12), Part 3 (5 fill-in) and 1 bonus. 90 minutes. Results are saved.</p>
+      <h2 class="sec-h">⭐ Real past papers <span class="tag new">NEW</span></h2><p class="muted small">Official and past ITMC papers. Multi-part questions were adapted to a single answer where needed.</p>
+      <div class="grid">${real.map(card).join('')}</div>
+      <h2 class="sec-h">🧪 Generated practice papers</h2><p class="muted small">Diagnostic test and mock papers built from the topic generators (the original set).</p>
+      <div class="grid">${gen.map(card).join('')}</div>`;
   }
 
   const vocabItem = ([t, d, e]) => `<div class="vocab-i"><dt>${esc(t)}</dt><dd>${esc(d)}<em>“${esc(e)}”</em></dd></div>`;
