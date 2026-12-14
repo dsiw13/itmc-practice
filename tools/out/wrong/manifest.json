@@ -1,0 +1,434 @@
+[
+  {
+    "id": "sc-a01",
+    "variant": "four-steps",
+    "file": "sc-a01-four-steps.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a01",
+    "variant": "forgot-y",
+    "file": "sc-a01-forgot-y.sb3",
+    "fails": [
+      "t2",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a01",
+    "variant": "copy-paste",
+    "file": "sc-a01-copy-paste.sb3",
+    "fails": [],
+    "staticFails": [
+      "Uses repeat"
+    ]
+  },
+  {
+    "id": "sc-a02",
+    "variant": "last-corner-wrong",
+    "file": "sc-a02-last-corner-wrong.sb3",
+    "fails": [
+      "t2",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a02",
+    "variant": "wrong-numbers",
+    "file": "sc-a02-wrong-numbers.sb3",
+    "fails": [
+      "t1",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a02",
+    "variant": "three-corners",
+    "file": "sc-a02-three-corners.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "staticFails": [
+      "Uses go to x y four times"
+    ]
+  },
+  {
+    "id": "sc-a03",
+    "variant": "say-not-think",
+    "file": "sc-a03-say-not-think.sb3",
+    "fails": [
+      "t2"
+    ],
+    "staticFails": [
+      "Uses think for seconds"
+    ]
+  },
+  {
+    "id": "sc-a03",
+    "variant": "wrong-last",
+    "file": "sc-a03-wrong-last.sb3",
+    "fails": [
+      "t1",
+      "t3",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a03",
+    "variant": "wrong-order",
+    "file": "sc-a03-wrong-order.sb3",
+    "fails": [
+      "t1",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a04",
+    "variant": "no-initial-size",
+    "file": "sc-a04-no-initial-size.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a04",
+    "variant": "step-10",
+    "file": "sc-a04-step-10.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a04",
+    "variant": "one-time-short",
+    "file": "sc-a04-one-time-short.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a05",
+    "variant": "n-no-backdrop",
+    "file": "sc-a05-n-no-backdrop.sb3",
+    "fails": [
+      "t2",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a05",
+    "variant": "n-wrong-costume",
+    "file": "sc-a05-n-wrong-costume.sb3",
+    "fails": [
+      "t2",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a05",
+    "variant": "swapped-messages",
+    "file": "sc-a05-swapped-messages.sb3",
+    "fails": [
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a06",
+    "variant": "left-goes-right",
+    "file": "sc-a06-left-goes-right.sb3",
+    "fails": [
+      "t3",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a06",
+    "variant": "up-goes-down",
+    "file": "sc-a06-up-goes-down.sb3",
+    "fails": [
+      "t2",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a06",
+    "variant": "step-5",
+    "file": "sc-a06-step-5.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a06",
+    "variant": "no-down-key",
+    "file": "sc-a06-no-down-key.sb3",
+    "fails": [
+      "t3",
+      "t4"
+    ],
+    "staticFails": [
+      "Four key scripts"
+    ]
+  },
+  {
+    "id": "sc-a07",
+    "variant": "adds-two",
+    "file": "sc-a07-adds-two.sb3",
+    "fails": [
+      "t2",
+      "t3",
+      "t4",
+      "t5"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a07",
+    "variant": "no-reset",
+    "file": "sc-a07-no-reset.sb3",
+    "fails": [
+      "t5"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a07",
+    "variant": "says-the-word-score",
+    "file": "sc-a07-says-the-word-score.sb3",
+    "fails": [
+      "t2",
+      "t3",
+      "t4",
+      "t5"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a08",
+    "variant": "adds-one",
+    "file": "sc-a08-adds-one.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t3",
+      "t5"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a08",
+    "variant": "no-reset",
+    "file": "sc-a08-no-reset.sb3",
+    "fails": [
+      "t5"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a08",
+    "variant": "one-time-short",
+    "file": "sc-a08-one-time-short.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t3",
+      "t5"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a08",
+    "variant": "hard-coded",
+    "file": "sc-a08-hard-coded.sb3",
+    "fails": [
+      "t2",
+      "t3"
+    ],
+    "staticFails": [
+      "Uses repeat",
+      "Uses change by"
+    ]
+  },
+  {
+    "id": "sc-a09",
+    "variant": "stops-at-minus-one",
+    "file": "sc-a09-stops-at-minus-one.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a09",
+    "variant": "counts-up",
+    "file": "sc-a09-counts-up.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t3"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a09",
+    "variant": "blast-off-inside-loop",
+    "file": "sc-a09-blast-off-inside-loop.sb3",
+    "fails": [
+      "t1",
+      "t2"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a10",
+    "variant": "turn-before-first-move",
+    "file": "sc-a10-turn-before-first-move.sb3",
+    "fails": [
+      "t2",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a10",
+    "variant": "turn-left",
+    "file": "sc-a10-turn-left.sb3",
+    "fails": [
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "staticFails": [
+      "Uses turn right"
+    ]
+  },
+  {
+    "id": "sc-a10",
+    "variant": "messages-swapped",
+    "file": "sc-a10-messages-swapped.sb3",
+    "fails": [
+      "t1",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a11",
+    "variant": "no-pen-down",
+    "file": "sc-a11-no-pen-down.sb3",
+    "fails": [
+      "t1",
+      "t4"
+    ],
+    "staticFails": [
+      "Uses pen down"
+    ]
+  },
+  {
+    "id": "sc-a11",
+    "variant": "turn-90",
+    "file": "sc-a11-turn-90.sb3",
+    "fails": [
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a11",
+    "variant": "four-sides",
+    "file": "sc-a11-four-sides.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t3",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a11",
+    "variant": "pen-down-too-early",
+    "file": "sc-a11-pen-down-too-early.sb3",
+    "fails": [
+      "t1",
+      "t4"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a12",
+    "variant": "always-turn-90",
+    "file": "sc-a12-always-turn-90.sb3",
+    "fails": [
+      "t1",
+      "t3",
+      "t4",
+      "t5"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a12",
+    "variant": "always-four-sides",
+    "file": "sc-a12-always-four-sides.sb3",
+    "fails": [
+      "t1",
+      "t3",
+      "t4",
+      "t5"
+    ],
+    "staticFails": []
+  },
+  {
+    "id": "sc-a12",
+    "variant": "pen-never-down",
+    "file": "sc-a12-pen-never-down.sb3",
+    "fails": [
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+      "t5"
+    ],
+    "staticFails": []
+  }
+]

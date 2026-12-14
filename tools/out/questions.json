@@ -1,0 +1,411 @@
+[
+  {
+    "id": "scratch-double",
+    "title": "Double the number",
+    "level": 1,
+    "typeId": "scratch-io",
+    "points": 100,
+    "statement": "Ask the user \"Enter a number\". Then make the sprite say the number multiplied by 2.",
+    "vi": "Hỏi người dùng \"Enter a number\". Sau đó cho nhân vật nói số đó nhân với 2.",
+    "samples": [
+      {
+        "input": [
+          "5"
+        ],
+        "output": "10"
+      },
+      {
+        "input": [
+          "-3"
+        ],
+        "output": "-6"
+      }
+    ],
+    "tests": [
+      {
+        "id": "t1",
+        "name": "Sample 1: 5",
+        "hidden": false,
+        "points": 20,
+        "inputs": [
+          "5"
+        ],
+        "checks": [
+          {
+            "kind": "asked",
+            "index": 0,
+            "op": "contains",
+            "ignoreCase": true,
+            "value": "enter a number"
+          },
+          {
+            "kind": "say-last",
+            "target": "Sprite1",
+            "op": "num-eq",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "id": "t2",
+        "name": "Sample 2: -3",
+        "hidden": false,
+        "points": 20,
+        "inputs": [
+          "-3"
+        ],
+        "checks": [
+          {
+            "kind": "say-last",
+            "target": "any",
+            "op": "num-eq",
+            "value": -6
+          }
+        ]
+      },
+      {
+        "id": "t3",
+        "name": "Zero",
+        "hidden": false,
+        "points": 20,
+        "inputs": [
+          "0"
+        ],
+        "checks": [
+          {
+            "kind": "say-last",
+            "target": "any",
+            "op": "eq",
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "id": "t4",
+        "name": "Decimal",
+        "hidden": true,
+        "points": 20,
+        "inputs": [
+          "12.5"
+        ],
+        "checks": [
+          {
+            "kind": "say-last",
+            "target": "any",
+            "op": "approx",
+            "value": 25,
+            "tolerance": 0.001
+          }
+        ]
+      },
+      {
+        "id": "t5",
+        "name": "Big",
+        "hidden": true,
+        "points": 20,
+        "inputs": [
+          "1000"
+        ],
+        "checks": [
+          {
+            "kind": "say-last",
+            "target": "any",
+            "op": "num-eq",
+            "value": 2000
+          }
+        ]
+      }
+    ],
+    "static": [],
+    "hint": "Use \"ask and wait\", then \"say\" with the join/multiply operator and the \"answer\" block.",
+    "solutionVi": "Dùng khối \"hỏi và đợi\", sau đó \"nói\" với kết quả (trả lời) × 2.",
+    "solutionSteps": [
+      "when green flag clicked",
+      "ask [Enter a number] and wait",
+      "say ((answer) * (2))"
+    ],
+    "referenceSb3": "sb3/scratch-double.sb3"
+  },
+  {
+    "id": "scratch-sum-n",
+    "title": "Sum from 1 to n",
+    "level": 2,
+    "typeId": "scratch-io",
+    "points": 100,
+    "statement": "Ask \"n?\". Use a variable called total and a repeat loop to add 1+2+...+n. Make the sprite say total.",
+    "vi": "Hỏi \"n?\". Dùng biến total và vòng lặp lặp lại để tính 1+2+...+n. Cho nhân vật nói total.",
+    "samples": [
+      {
+        "input": [
+          "5"
+        ],
+        "output": "15"
+      }
+    ],
+    "tests": [
+      {
+        "id": "t1",
+        "name": "n = 5",
+        "hidden": false,
+        "points": 20,
+        "inputs": [
+          "5"
+        ],
+        "checks": [
+          {
+            "kind": "say-last",
+            "target": "any",
+            "op": "num-eq",
+            "value": 15
+          },
+          {
+            "kind": "var",
+            "target": "Stage",
+            "name": "total",
+            "op": "num-eq",
+            "value": 15
+          }
+        ]
+      },
+      {
+        "id": "t2",
+        "name": "n = 1",
+        "hidden": false,
+        "points": 15,
+        "inputs": [
+          "1"
+        ],
+        "checks": [
+          {
+            "kind": "say-last",
+            "target": "any",
+            "op": "num-eq",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "id": "t3",
+        "name": "n = 10",
+        "hidden": false,
+        "points": 15,
+        "inputs": [
+          "10"
+        ],
+        "checks": [
+          {
+            "kind": "say-last",
+            "target": "any",
+            "op": "num-eq",
+            "value": 55
+          }
+        ]
+      },
+      {
+        "id": "t4",
+        "name": "n = 100",
+        "hidden": true,
+        "points": 20,
+        "inputs": [
+          "100"
+        ],
+        "checks": [
+          {
+            "kind": "say-last",
+            "target": "any",
+            "op": "num-eq",
+            "value": 5050
+          }
+        ]
+      },
+      {
+        "id": "t5",
+        "name": "n = 0",
+        "hidden": true,
+        "points": 10,
+        "inputs": [
+          "0"
+        ],
+        "checks": [
+          {
+            "kind": "say-last",
+            "target": "any",
+            "op": "num-eq",
+            "value": 0
+          }
+        ]
+      }
+    ],
+    "static": [
+      {
+        "name": "Uses a repeat loop",
+        "rule": "uses-opcode",
+        "opcode": "control_repeat",
+        "points": 10,
+        "message": "Use a \"repeat\" block to do the adding."
+      },
+      {
+        "name": "Uses a variable",
+        "rule": "uses-opcode",
+        "opcode": "data_setvariableto",
+        "points": 5,
+        "message": "Use a variable (set total to 0 first)."
+      },
+      {
+        "name": "No forever loop",
+        "rule": "no-opcode",
+        "opcode": "control_forever",
+        "points": 5,
+        "message": "Do not use \"forever\" - the program should finish."
+      }
+    ],
+    "hint": "Make a variable i that goes up by 1 each time round the loop, and add i to total.",
+    "solutionVi": "Đặt total = 0, i = 0. Lặp lại n lần: i tăng 1, total tăng i. Cuối cùng nói total.",
+    "solutionSteps": [
+      "when green flag clicked",
+      "ask [n?] and wait",
+      "set [total] to (0)",
+      "set [i] to (0)",
+      "repeat (answer)",
+      "    change [i] by (1)",
+      "    change [total] by (i)",
+      "end",
+      "say (total)"
+    ],
+    "referenceSb3": "sb3/scratch-sum-n.sb3"
+  },
+  {
+    "id": "scratch-square",
+    "title": "Draw a square",
+    "level": 2,
+    "typeId": "scratch-sprite",
+    "points": 100,
+    "statement": "Ask \"Side length?\". Put the sprite at (0,0) pointing right, put the pen down and draw a square of that side length using repeat 4, then stop back where it started.",
+    "vi": "Hỏi \"Side length?\". Đặt nhân vật ở (0,0), hướng sang phải, hạ bút và vẽ hình vuông cạnh đó bằng lặp lại 4 lần, rồi trở về chỗ cũ.",
+    "samples": [
+      {
+        "input": [
+          "100"
+        ],
+        "output": "x=0, y=0, direction=90"
+      }
+    ],
+    "tests": [
+      {
+        "id": "t1",
+        "name": "Side 100",
+        "hidden": false,
+        "points": 30,
+        "inputs": [
+          "100"
+        ],
+        "checks": [
+          {
+            "kind": "sprite",
+            "target": "Sprite1",
+            "name": "x",
+            "op": "num-eq",
+            "value": 0
+          },
+          {
+            "kind": "sprite",
+            "target": "Sprite1",
+            "name": "y",
+            "op": "num-eq",
+            "value": 0
+          },
+          {
+            "kind": "sprite",
+            "target": "Sprite1",
+            "name": "direction",
+            "op": "num-eq",
+            "value": 90
+          }
+        ]
+      },
+      {
+        "id": "t2",
+        "name": "Pen draws 4 lines",
+        "hidden": false,
+        "points": 30,
+        "inputs": [
+          "60"
+        ],
+        "checks": [
+          {
+            "kind": "pen-segments",
+            "target": "Sprite1",
+            "op": "num-eq",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "id": "t3",
+        "name": "Side 50",
+        "hidden": true,
+        "points": 30,
+        "inputs": [
+          "50"
+        ],
+        "checks": [
+          {
+            "kind": "sprite",
+            "target": "Sprite1",
+            "name": "x",
+            "op": "approx",
+            "value": 0,
+            "tolerance": 0.01
+          },
+          {
+            "kind": "sprite",
+            "target": "Sprite1",
+            "name": "direction",
+            "op": "num-eq",
+            "value": 90
+          },
+          {
+            "kind": "pen-segments",
+            "target": "Sprite1",
+            "op": "num-eq",
+            "value": 4
+          }
+        ]
+      }
+    ],
+    "static": [
+      {
+        "name": "Uses repeat",
+        "rule": "uses-opcode",
+        "opcode": "control_repeat",
+        "points": 10,
+        "message": "Use \"repeat 4\" instead of copying blocks."
+      },
+      {
+        "name": "Turns the sprite",
+        "rule": "uses-opcode",
+        "opcode": [
+          "motion_turnright",
+          "motion_turnleft"
+        ],
+        "points": 0,
+        "message": "Use a turn block."
+      }
+    ],
+    "hint": "A square has 4 equal sides and 4 turns of 90 degrees.",
+    "solutionVi": "Lặp lại 4 lần: di chuyển cạnh bước, quay phải 90 độ.",
+    "solutionSteps": [
+      "when green flag clicked",
+      "ask [Side length?] and wait",
+      "go to x: (0) y: (0)",
+      "point in direction (90)",
+      "pen down",
+      "repeat (4)",
+      "    move (answer) steps",
+      "    turn right (90) degrees",
+      "end",
+      "pen up"
+    ],
+    "referenceSb3": "sb3/scratch-square.sb3"
+  }
+]

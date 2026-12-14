@@ -103,10 +103,10 @@
         <div class="q-head">
           <span class="q-no">${q.part === 0 ? 'Problem ' : 'Question '}${q.no}</span>
           ${opts.badge ? `<span class="q-badge">${esc(opts.badge)}</span>` : ''}
-          <span class="q-topic">${esc(ITMC.TOPICS.find((t) => t.id === q.topic).name)}</span>
+          <span class="q-topic">${esc(q.topicName || ((ITMC.TOPICS.find((t) => t.id === q.topic) || {}).name || ''))}</span>
           <button type="button" class="btn-scratch" aria-expanded="false">✎ Scratch</button>
         </div>
-        <p class="q-prompt">${this.mode === 'exam' ? esc(q.text) : ITMC.highlight(q.text)}</p>
+        <p class="q-prompt">${this.mode === 'exam' || q.noHighlight ? esc(q.text) : ITMC.highlight(q.text)}</p>
         ${q.svg ? `<div class="q-fig">${q.svg}</div>` : ''}
         ${q.img ? `<div class="q-fig"><img src="${esc(q.img)}" alt="Figure for this question"></div>` : ''}
         <div class="q-answer"></div>

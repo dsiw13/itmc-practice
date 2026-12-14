@@ -439,6 +439,18 @@
     if (lo) lo.addEventListener('click', async (e) => { e.preventDefault(); await ITMC.auth.logout(); location.hash = '#/'; location.reload(); });
   }
   let loadedSpace = null;
+  const navEl = document.querySelector('header.top nav'), nameEl = document.querySelector('header.top .space-name');
+  const itmcNav = navEl ? navEl.innerHTML : '', itmcName = nameEl ? nameEl.innerHTML : '';
+  let navFor = null;
+  function setNav(space, page) {
+    if (!navEl) return;
+    if (navFor !== space.id) {
+      navFor = space.id;
+      navEl.innerHTML = space.nav ? space.nav.map(([slug, label]) => `<a href="#/${space.id}${slug ? '/' + slug : ''}" data-nav="${slug}">${esc(label)}</a>`).join('') : itmcNav;
+      if (nameEl) { nameEl.href = '#/' + space.id; nameEl.innerHTML = space.nav ? `${space.icon} ${esc(space.name)} <small>${esc(space.tag || '')}</small>` : itmcName; }
+    }
+    if (space.nav) navEl.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.nav === (page || '')));
+  }
 
   function pageSpaces() {
     document.body.classList.add('landing');
@@ -463,6 +475,12 @@
     ITMC.currentSpace = space.id;
     if (store.enabled() && loadedSpace !== space.id) { loadedSpace = space.id; S.attempts = []; $app.innerHTML = '<p class="card">Loading…</p>'; syncRemote().then(route); return; }
     const page = parts[2], arg = parts[3];
+    if (space.render) {
+      setNav(space, page);
+      space.render({ $app, esc, fmt, S, save, store, syncRemote, same, mine, mmss }, page || '', arg);
+      return;
+    }
+    setNav(space, page);
     document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ '': 'home', topics: 'topics', topic: 'topics', exams: 'exams', review: 'exams', glossary: 'glossary', history: 'history', exam: arg === 'diag' ? 'diag' : 'exams' }[page || ''] || 'home')));
     if (page === 'topics') pageTopics();
     else if (page === 'topic') pageTopic(arg);
