@@ -6,6 +6,9 @@
     { id: 'scratch', icon: '🐱', name: 'Scratch', tag: 'Programming', title: 'Scratch Programming – Grade 4', desc: 'Scratch 3 for Grade 4: lessons, block dictionary, practice questions and a contest simulator that grades your .sb3 file.',
       nav: [['', 'Overview'], ['learn', 'Learn'], ['blocks', 'Block dictionary'], ['practice', 'Practice'], ['contest', 'Contest simulator'], ['history', 'Submissions'], ['resources', 'Websites']],
       render: (ctx, page, arg) => ITMC.scratchSpace.render(ctx, page, arg) },
+    { id: 'chess', icon: '♟️', name: 'Chess', tag: 'Video lessons', title: 'Chess – video lessons', desc: 'Watch chess lesson videos shared by the coach and take your own notes side by side.',
+      nav: [['', 'Videos']],
+      render: (ctx, page, arg) => ITMC.chessSpace.render(ctx, page, arg) },
   ];
   ITMC.currentSpace = 'itmc';
 })(globalThis);

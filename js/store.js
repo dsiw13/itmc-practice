@@ -63,8 +63,25 @@
   /* ---- exam history of the current space ---- */
   const toRow = (a) => ({ id: a.id, space: a.space || space(), exam_id: a.examId, ts: a.ts, score: a.score, parts: a.parts, by_topic: a.byTopic, answers: a.answers || {}, qs: a.qs || null, test_id: a.testId || '', timed: !!a.timed, used: a.used || 0 });
   const fromRow = (r) => Object.assign({ id: r.id, examId: r.exam_id, ts: Number(r.ts), name: r.name, testId: r.test_id || '', score: Number(r.score), parts: r.parts, byTopic: r.by_topic, timed: r.timed, used: Number(r.used) }, r.answers ? { answers: r.answers } : {}, r.qs ? { qs: r.qs } : {});
+  /* generic calls for other spaces (token + space added automatically) + file upload to the public 'videos' bucket */
+  const call = (name, args) => rpc(name, Object.assign({ p_token: tok(), p_space: space() }, args || {}));
+  const publicUrl = (path) => cfg().supabaseUrl.replace(/\/+$/, '') + '/storage/v1/object/public/videos/' + path.split('/').map(encodeURIComponent).join('/');
+  const upload = (path, file, onProgress) => new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', cfg().supabaseUrl.replace(/\/+$/, '') + '/storage/v1/object/videos/' + path.split('/').map(encodeURIComponent).join('/'));
+    x.setRequestHeader('apikey', cfg().supabaseKey);
+    x.setRequestHeader('Content-Type', file.type || 'video/mp4');
+    x.setRequestHeader('cache-control', '3600');
+    x.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+    x.onload = () => { if (x.status >= 200 && x.status < 300) return resolve(); let m = ''; try { m = JSON.parse(x.responseText).message || ''; } catch (e) { /* ignore */ } reject(new Error(m || 'Upload failed (HTTP ' + x.status + ')')); };
+    x.onerror = () => reject(new Error('Network error during upload'));
+    x.send(file);
+  });
   ITMC.store = {
     enabled,
+    call,
+    publicUrl,
+    upload,
     key,
     accounts,
     async list() { return (await rpc('att_list', { p_token: tok(), p_space: space() })).map(fromRow).reverse(); },

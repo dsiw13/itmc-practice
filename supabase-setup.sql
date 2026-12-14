@@ -261,3 +261,151 @@ grant execute on function
   public.acct_list(text), public.acct_save(text, text, text, text[], boolean, boolean), public.acct_delete(text, text),
   public.att_list(text, text), public.att_get(text, text, text), public.att_add(text, jsonb), public.att_seen(text, text, text), public.att_qs(text, text, text), public.run_start(text, text, text, text), public.run_list(text, text)
   to anon;
+
+
+-- =====================================================================
+-- Chess space: admin-uploaded videos + private per-user notes
+-- Run this block after the rest of the file (safe to re-run).
+-- =====================================================================
+create table if not exists public.videos (
+  id         text primary key,
+  space      text not null,
+  title      text not null check (char_length(title) <= 120),
+  descr      text not null default '' check (char_length(descr) <= 1000),
+  kind       text not null default 'file' check (kind in ('file', 'link')),
+  path       text not null default '',
+  url        text not null default '' check (char_length(url) <= 500),
+  size       bigint not null default 0,
+  created_by text not null,
+  created_at bigint not null
+);
+create table if not exists public.video_notes (
+  id         text primary key,
+  space      text not null,
+  video_id   text not null,
+  username   text not null,
+  t          numeric,
+  body       text not null check (char_length(body) <= 2000),
+  created_at bigint not null,
+  updated_at bigint not null
+);
+create table if not exists public.upload_tickets (path text primary key, expires bigint not null);
+create index if not exists video_notes_idx on public.video_notes (space, video_id, username);
+alter table public.videos enable row level security;
+alter table public.video_notes enable row level security;
+alter table public.upload_tickets enable row level security;
+revoke all on public.videos, public.video_notes, public.upload_tickets from anon, authenticated;
+
+-- Storage bucket for the video files (public read by unguessable path; uploads only with an admin-issued ticket)
+insert into storage.buckets (id, name, public, allowed_mime_types)
+values ('videos', 'videos', true, array['video/*'])
+on conflict (id) do update set public = true, allowed_mime_types = array['video/*'];
+
+create or replace function public.upload_ticket_ok(p_name text) returns boolean
+language sql security definer set search_path = public as $$
+  select exists (select 1 from public.upload_tickets where path = p_name and expires > (extract(epoch from now()) * 1000)::bigint);
+$$;
+grant execute on function public.upload_ticket_ok(text) to anon;
+
+drop policy if exists "videos ticket upload" on storage.objects;
+create policy "videos ticket upload" on storage.objects for insert to anon
+  with check (bucket_id = 'videos' and public.upload_ticket_ok(name));
+
+create or replace function public.vid_ticket(p_token text, p_space text, p_ext text) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts; p text; e text := lower(regexp_replace(coalesce(p_ext, 'mp4'), '[^a-zA-Z0-9]', '', 'g'));
+begin
+  a := public._sess(p_token);
+  if not a.is_admin or not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  if e = '' or length(e) > 5 then e := 'mp4'; end if;
+  p := p_space || '/' || gen_random_uuid()::text || '.' || e;
+  delete from public.upload_tickets where expires < (extract(epoch from now()) * 1000)::bigint;
+  insert into public.upload_tickets(path, expires) values (p, (extract(epoch from now()) * 1000)::bigint + 3 * 3600 * 1000);
+  return p;
+end $$;
+
+create or replace function public.vid_add(p_token text, p_space text, p_title text, p_desc text, p_kind text, p_path text, p_url text, p_size bigint) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts; i text;
+begin
+  a := public._sess(p_token);
+  if not a.is_admin or not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  if coalesce(trim(p_title), '') = '' then raise exception 'title required'; end if;
+  if p_kind = 'file' then
+    if not exists (select 1 from storage.objects where bucket_id = 'videos' and name = p_path) then raise exception 'file not uploaded'; end if;
+  elsif p_kind = 'link' then
+    if p_url !~ '^https://' then raise exception 'link must start with https://'; end if;
+  else raise exception 'bad kind'; end if;
+  i := 'v' || (extract(epoch from clock_timestamp()) * 1000)::bigint::text || substr(md5(random()::text), 1, 4);
+  insert into public.videos(id, space, title, descr, kind, path, url, size, created_by, created_at)
+  values (i, p_space, left(trim(p_title), 120), left(coalesce(p_desc, ''), 1000), p_kind, case when p_kind = 'file' then p_path else '' end,
+          case when p_kind = 'link' then p_url else '' end, coalesce(p_size, 0), a.username, (extract(epoch from now()) * 1000)::bigint);
+  return i;
+end $$;
+
+create or replace function public.vid_list(p_token text, p_space text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts;
+begin
+  a := public._sess(p_token);
+  if not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'title', title, 'descr', descr, 'kind', kind, 'path', path, 'url', url, 'size', size, 'created_at', created_at) order by created_at desc)
+    from public.videos where space = p_space), '[]'::jsonb);
+end $$;
+
+create or replace function public.vid_delete(p_token text, p_space text, p_id text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts;
+begin
+  a := public._sess(p_token);
+  if not a.is_admin or not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  delete from public.video_notes where space = p_space and video_id = p_id;
+  delete from public.videos where space = p_space and id = p_id;
+  return true;
+end $$;
+
+-- own notes; an admin may read another user's notes (p_user = username) or everyone's ('*')
+create or replace function public.note_list(p_token text, p_space text, p_video text, p_user text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts; u text;
+begin
+  a := public._sess(p_token);
+  if not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  u := case when a.is_admin and p_user is not null and p_user <> '' then p_user else a.username end;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'username', username, 't', t, 'body', body, 'created_at', created_at, 'updated_at', updated_at) order by t nulls last, created_at)
+    from public.video_notes where space = p_space and video_id = p_video and (u = '*' or username = u)), '[]'::jsonb);
+end $$;
+
+create or replace function public.note_save(p_token text, p_space text, p_video text, p_id text, p_t numeric, p_body text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts; i text := nullif(p_id, ''); now_ms bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint;
+begin
+  a := public._sess(p_token);
+  if not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  if coalesce(trim(p_body), '') = '' then raise exception 'empty note'; end if;
+  if not exists (select 1 from public.videos where space = p_space and id = p_video) then raise exception 'video not found'; end if;
+  if i is null then
+    i := 'n' || now_ms::text || substr(md5(random()::text), 1, 4);
+    insert into public.video_notes(id, space, video_id, username, t, body, created_at, updated_at) values (i, p_space, p_video, a.username, p_t, left(p_body, 2000), now_ms, now_ms);
+  else
+    update public.video_notes set body = left(p_body, 2000), t = p_t, updated_at = now_ms where id = i and space = p_space and username = a.username;
+    if not found then raise exception 'note not found'; end if;
+  end if;
+  return jsonb_build_object('id', i);
+end $$;
+
+create or replace function public.note_delete(p_token text, p_space text, p_id text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts;
+begin
+  a := public._sess(p_token);
+  if not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  delete from public.video_notes where id = p_id and space = p_space and username = a.username;
+  return true;
+end $$;
+
+grant execute on function
+  public.vid_ticket(text, text, text), public.vid_add(text, text, text, text, text, text, text, bigint), public.vid_list(text, text), public.vid_delete(text, text, text),
+  public.note_list(text, text, text, text), public.note_save(text, text, text, text, numeric, text), public.note_delete(text, text, text)
+  to anon;
+notify pgrst, 'reload schema';
