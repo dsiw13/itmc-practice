@@ -2,7 +2,7 @@
    Heavy data/engine files are loaded lazily the first time the space is opened. */
 (function (g) {
   const ITMC = (g.ITMC = g.ITMC || {});
-  const V = '1';
+  const V = '2';
   const loaded = {};
   const loadScript = (src) => loaded[src] || (loaded[src] = new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = src + '?v=' + V; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s);
@@ -16,6 +16,28 @@
   function cat(id) { return (SC().CATEGORIES || []).find((c) => c.id === id) || { name: id, color: '#888', vi: '' }; }
   function type(id) { return (SC().TYPES || []).find((t) => t.id === id) || { id, name: id, vi: '' }; }
   const fmtN = (n) => (Math.round(n * 10) / 10).toString();
+
+  /* Draw a block like the Scratch editor from its label: (n) number slot, [t] text/menu slot, <> boolean slot */
+  function blockImg(b, esc) {
+    const k = cat(b.cat), lab = b.label || '';
+    const parts = []; const re = /\(([^()]*)\)|\[([^\]]*)\]|<([^<>]*)>/g; let m, i = 0;
+    while ((m = re.exec(lab))) {
+      if (m.index > i) parts.push(`<span class="bt">${esc(lab.slice(i, m.index))}</span>`);
+      if (m[1] !== undefined) parts.push(`<span class="bi num">${esc(m[1].trim() || ' ')}</span>`);
+      else if (m[2] !== undefined) parts.push(`<span class="bi txt">${esc(m[2].trim() || ' ')}${/^[a-z\- ]+$/i.test(m[2]) && m[2].length > 1 ? ' <i>▾</i>' : ''}</span>`);
+      else parts.push(`<span class="bi bool">${esc(m[3].trim() || ' ')}</span>`);
+      i = m.index + m[0].length;
+    }
+    if (i < lab.length) parts.push(`<span class="bt">${esc(lab.slice(i))}</span>`);
+    const inner = parts.join('');
+    const sh = b.shape || 'stack';
+    const col = `style="--c:${k.color}"`;
+    if (sh === 'c') {
+      const j = inner.search(/<span class="bt">\s*else/i);
+      return `<div class="bimg c" ${col}><div class="brow">${inner}</div><div class="barm"></div><div class="bbot"></div></div>`;
+    }
+    return `<div class="bimg ${esc(sh)}" ${col}><div class="brow">${inner}</div></div>`;
+  }
 
   /* ---------------- pages ---------------- */
   function overview(c) {
@@ -61,7 +83,7 @@
       const q = st.q.toLowerCase();
       const list = B.filter((b) => (!st.cat || b.cat === st.cat) && (!st.type || (b.types || []).includes(st.type)) && (!st.g4 || b.grade4) && (!q || [b.label, b.vi, b.how, b.op].join(' ').toLowerCase().includes(q)));
       $app.querySelector('#bcount').textContent = `${list.length} block${list.length === 1 ? '' : 's'}${st.type ? ' · type: ' + type(st.type).name : ''}${st.cat ? ' · category: ' + cat(st.cat).name : ''}`;
-      $app.querySelector('#blist').innerHTML = list.map((b) => { const k = cat(b.cat); return `<div class="blk" style="--c:${k.color}"><div class="blk-h"><span class="blk-shape ${esc(b.shape || 'stack')}">${esc(b.label)}</span><span class="muted">${esc(b.vi || '')}</span>${b.grade4 ? '<span class="tag new">Grade 4</span>' : ''}</div>
+      $app.querySelector('#blist').innerHTML = list.map((b) => { const k = cat(b.cat); return `<div class="blk" style="--c:${k.color}"><div class="blk-h">${blockImg(b, esc)}<span class="muted">${esc(b.vi || '')}</span>${b.grade4 ? '<span class="tag new">Grade 4</span>' : ''}</div>
         <p>${esc(b.how || '')}</p>${b.example ? `<p class="small"><b>Example:</b> ${esc(b.example)}</p>` : ''}${b.tips ? `<p class="small">💡 ${esc(b.tips)}</p>` : ''}
         <p class="small muted">${esc(k.name)} · ${(b.types || []).map((t) => `<a href="#" data-type="${t}">${esc(type(t).name)}</a>`).join(', ')} · <code>${esc(b.op || b.id)}</code></p></div>`; }).join('') || '<p class="muted">No blocks match.</p>';
     };
