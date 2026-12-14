@@ -173,3 +173,4 @@ tr.bad td{background:#fff5f5}.lesson summary{cursor:pointer}
 .blk-h{gap:16px;padding-bottom:6px}
 .date-sec{margin:22px 0 8px;padding-top:6px;border-top:2px solid var(--line)}.date-sec:first-of-type{border-top:0}
 .rules tr.me td{background:#eef0ff;font-weight:600}.shared-note{border-left:6px solid var(--brand)}
+.pc{text-align:center;font-variant-numeric:tabular-nums}.pc.good{background:#e6f6ea}.pc.mid{background:#fff6dd}.pc.low{background:#fde8e8}.qmatrix td,.qmatrix th{text-align:center}.qmatrix td:nth-child(2),.qmatrix td:nth-child(3){text-align:left}th.stu{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}tr.qdet td{text-align:left;background:#fafbff}

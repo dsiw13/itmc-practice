@@ -470,6 +470,46 @@
         ${ITMC.auth.isAdmin() || !store.enabled() ? '' : ITMC.SPACES.filter((sp) => ITMC.auth.canAccess(sp.id)).length ? '' : '<p class="card">Your account has no spaces yet. Ask an admin to give you access.</p>'}
         <div class="card topic space soon"><div class="ti">➕</div><div><b>More spaces coming</b><div class="muted">New practice types will appear here.</div></div></div></div>`;
   }
+  /* ---------- Performance (admin only): insights per test across all students ---------- */
+  const testKey = (a) => { const ex = ITMC.getExam(a.examId); return a.examId + (ex && ex.fresh ? ':' + (a.testId || a.id) : ''); };
+  async function pagePerformance(arg) {
+    if (!(!store.enabled() || ITMC.auth.isAdmin())) { $app.innerHTML = '<p class="card">Admins only.</p>'; return; }
+    if (store.enabled()) { $app.innerHTML = '<p class="card">Loading…</p>'; await syncRemote(); }
+    const groups = new Map();
+    S.attempts.forEach((a) => { const k = testKey(a); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); });
+    if (arg) return performanceDetail(decodeURIComponent(arg), groups.get(decodeURIComponent(arg)) || []);
+    const rows = Array.from(groups.entries()).map(([k, list]) => {
+      const ex = ITMC.getExam(list[0].examId), sc = list.map((a) => a.score), names = new Set(list.map((a) => store.key(a.name)));
+      return { k, ex, list, n: list.length, stu: names.size, avg: sc.reduce((x, y) => x + y, 0) / sc.length, max: Math.max(...sc), min: Math.min(...sc), last: Math.max(...list.map((a) => a.ts)) };
+    }).sort((x, y) => y.last - x.last);
+    $app.innerHTML = `<h1>Performance</h1><p class="muted">Admin insights: every test taken, with scores of all students. Fixed papers are one test per paper; each generated Diagnostic test has its own Test ID (shared links reuse it).</p>
+      ${rows.length ? `<section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Test ID</th><th>Test</th><th>Students</th><th>Attempts</th><th>Average</th><th>Best</th><th>Lowest</th><th>Last taken</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr><td><code>${esc(r.ex && r.ex.fresh ? r.k.split(':')[1].slice(-8) : r.ex ? r.ex.id : r.k)}</code></td><td>${esc(r.ex ? r.ex.title : r.k)}</td><td>${r.stu}</td><td>${r.n}</td><td>${fmt(r.avg)}</td><td>${fmt(r.max)}</td><td>${fmt(r.min)}</td><td>${new Date(r.last).toLocaleString('en-GB')}</td><td><a class="btn primary" href="#/itmc/performance/${encodeURIComponent(r.k)}">Insights</a></td></tr>`).join('')}</tbody></table></div></section>` : '<p class="card">No completed tests yet.</p>'}`;
+  }
+  async function performanceDetail(key, list) {
+    if (!list.length) { $app.innerHTML = '<p class="card">Test not found. <a href="#/itmc/performance">← All tests</a></p>'; return; }
+    $app.innerHTML = '<p class="card">Loading answers of all students…</p>';
+    const full = [];
+    await Promise.all(list.map(async (a) => { let x = a; if (!(a.answers && a.qs) && store.enabled()) { try { x = Object.assign({}, a, (await store.get(a.id)) || {}); } catch (e) { /* keep list data */ } } full.push(x); }));
+    full.sort((x, y) => y.score - x.score);
+    const ex = ITMC.getExam(full[0].examId);
+    const qs = (full.find((x) => x.qs) || {}).qs || ITMC.questionsOf(ex);
+    const withAns = full.filter((x) => x.answers);
+    const res = (a, q) => (a.answers ? ITMC.qResult(q, a.answers[q.id]).status : 'na');
+    const topicRows = ITMC.TOPICS.map((t) => { const tq = qs.filter((q) => q.topic === t.id); if (!tq.length) return null; const cells = full.map((a) => { if (!a.answers) return null; const ok = tq.filter((q) => res(a, q) === 'correct').length; return { ok, n: tq.length }; }); const tot = cells.filter(Boolean).reduce((s, c) => ({ ok: s.ok + c.ok, n: s.n + c.n }), { ok: 0, n: 0 }); return { t, cells, tot }; }).filter(Boolean);
+    const pctCell = (c) => (c ? `<td class="pc ${level(c)}">${c.ok}/${c.n}</td>` : '<td>–</td>');
+    const qRows = qs.map((q) => { const c = full.map((a) => res(a, q)); const ok = c.filter((s) => s === 'correct').length; return { q, c, ok, rate: withAns.length ? ok / withAns.length : 0 }; });
+    const hardest = qRows.slice().sort((x, y) => x.rate - y.rate).slice(0, 5);
+    const sym = { correct: '✅', wrong: '❌', blank: '⚪', na: '–' };
+    const head = full.map((a) => `<th class="stu"><a href="#/itmc/review/${a.id}" title="Open full review">${esc(a.name || '—')}</a></th>`).join('');
+    const tid = ex && ex.fresh ? (full[0].testId || full[0].id) : ex.id;
+    $app.innerHTML = `<p class="crumb"><a href="#/itmc/performance">← All tests</a></p><h1>${esc(ex ? ex.title : key)} <code>${esc(String(tid).slice(-8))}</code></h1>
+      <section class="card"><h2>Scores</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>#</th><th>Student</th><th>Total</th><th>Part 1</th><th>Part 2</th><th>Part 3</th><th>Bonus</th><th>Date</th><th>Time</th><th></th></tr></thead><tbody>${full.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.name || '—')}</td><td><b>${fmt(a.score)}</b></td>${[1, 2, 3, 4].map((k) => `<td>${fmt((a.parts || {})[k] || 0)}</td>`).join('')}<td>${new Date(a.ts).toLocaleDateString('en-GB')}</td><td>${mmss(a.used || 0)}</td><td><a class="btn" href="#/itmc/review/${a.id}">Review</a></td></tr>`).join('')}</tbody></table></div></section>
+      <section class="card"><h2>By topic (correct / questions)</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>Topic</th><th>All students</th>${head}</tr></thead><tbody>${topicRows.map((r) => `<tr><td>${r.t.icon} ${esc(r.t.name)}</td><td class="pc ${level(r.tot)}"><b>${r.tot.n ? Math.round((100 * r.tot.ok) / r.tot.n) : 0}%</b></td>${r.cells.map(pctCell).join('')}</tr>`).join('')}</tbody></table></div></section>
+      ${withAns.length ? `<section class="card"><h2>Hardest questions</h2><ol>${hardest.map((r) => `<li><b>Q${r.q.no}</b> (${esc(topicName(r.q.topic))}) – ${Math.round(r.rate * 100)}% correct</li>`).join('')}</ol></section>` : ''}
+      <section class="card"><h2>By question</h2><p class="muted small">✅ correct · ❌ wrong · ⚪ blank. Click a question to see its text and each student's answer.</p><div class="tbl-wrap"><table class="rules qmatrix"><thead><tr><th>Q</th><th>Topic</th><th>Correct</th><th>Right</th>${head}</tr></thead><tbody>${qRows.map((r) => `<tr class="qrow" data-q="${r.q.no}"><td><a href="#" class="qopen">${r.q.no}</a></td><td>${esc(topicName(r.q.topic))}</td><td>${esc(ITMC.showCorrect(r.q))}</td><td class="pc ${level({ ok: r.ok, n: withAns.length })}">${Math.round(r.rate * 100)}%</td>${r.c.map((s) => `<td>${sym[s]}</td>`).join('')}</tr><tr class="qdet" data-for="${r.q.no}" hidden><td colspan="${4 + full.length}"><p>${esc(r.q.text)}</p>${r.q.options ? `<p class="small">${r.q.options.map((o, i) => `${'ABCDEFGH'[i]}. ${esc(o)}`).join(' · ')}</p>` : ''}<p class="small"><b>Correct: ${esc(ITMC.showCorrect(r.q))}</b>${r.q.explain ? ' – ' + esc(r.q.explain) : ''}</p><p class="small">${full.map((a) => `${esc(a.name || '—')}: <b>${a.answers ? esc(ITMC.showAnswer(r.q, a.answers[r.q.id])) : '–'}</b>`).join(' · ')}</p></td></tr>`).join('')}</tbody></table></div></section>`;
+    $app.querySelectorAll('.qopen').forEach((l) => l.addEventListener('click', (e) => { e.preventDefault(); const d = $app.querySelector(`tr.qdet[data-for="${l.closest('tr').dataset.q}"]`); d.hidden = !d.hidden; }));
+  }
+
   let hashQuery = new URLSearchParams('');
   const shareLink = (a) => { const ex = ITMC.getExam(a.examId); return location.origin + location.pathname + '#/itmc/exam/' + a.examId + (ex && ex.fresh ? '?t=' + encodeURIComponent(a.testId || a.id) : ''); };
   async function copyText(txt) { try { await navigator.clipboard.writeText(txt); return true; } catch (e) { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { /* ignore */ } t.remove(); if (!ok) prompt('Copy this link:', txt); return ok; } }
@@ -503,12 +543,14 @@
       return;
     }
     setNav(space, page);
-    document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ '': 'home', topics: 'topics', topic: 'topics', exams: 'exams', review: 'exams', glossary: 'glossary', history: 'history', exam: arg === 'diag' ? 'diag' : 'exams' }[page || ''] || 'home')));
+    document.querySelectorAll('nav a.admin-only').forEach((x) => { x.hidden = !(!store.enabled() || ITMC.auth.isAdmin()); });
+    document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ '': 'home', topics: 'topics', topic: 'topics', exams: 'exams', review: 'exams', glossary: 'glossary', history: 'history', performance: 'performance', exam: arg === 'diag' ? 'diag' : 'exams' }[page || ''] || 'home')));
     if (page === 'topics') pageTopics();
     else if (page === 'topic') pageTopic(arg);
     else if (page === 'exams') pageExams();
     else if (page === 'glossary') pageGlossary();
     else if (page === 'history') pageHistory();
+    else if (page === 'performance') pagePerformance(arg);
     else if (page === 'exam') pageExam(arg);
     else if (page === 'review') pageReview(arg);
     else pageHome();
