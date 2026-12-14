@@ -194,7 +194,7 @@
       const run0 = { start: Date.now(), timed: $app.querySelector('#timed').checked, answers: {}, name: nm };
       if (exam.fresh && sid) {
         $app.querySelector('#go').disabled = true;
-        try { const r = store.enabled() ? await store.qs(sid) : (() => { const x = S.attempts.find((y) => y.id === sid && y.qs); return x ? { exam_id: x.examId, qs: x.qs } : null; })(); if (!r || !r.qs || r.exam_id !== exam.id) throw new Error('This shared test was not found.'); run0.qs = r.qs; run0.testId = sid; }
+        try { const r = store.enabled() ? await store.qs(sid) : (() => { const x = S.attempts.find((y) => (y.id === sid || y.testId === sid) && y.qs); return x ? { exam_id: x.examId, qs: x.qs } : null; })(); if (!r || !r.qs || r.exam_id !== exam.id) throw new Error('This shared test was not found.'); run0.qs = r.qs; run0.testId = sid; }
         catch (e) { $app.querySelector('#go').disabled = false; alert('Could not load the shared test: ' + e.message); return; }
       } else if (exam.fresh) {
         // brand-new question list every attempt, avoiding every question already used in this exam
@@ -203,7 +203,9 @@
         if (store.enabled()) { try { (await store.seen(nm, exam.id)).forEach((t) => avoid.add(t)); } catch (e) { /* offline: fall back to local knowledge */ } }
         run0.qs = ITMC.questionsOf(exam, Math.floor(Math.random() * 1e9) + 1, avoid);
       }
+      if (exam.fresh && !run0.testId) run0.testId = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       S.runs[exam.id] = run0;
+      if (store.enabled()) store.runStart(exam.id, run0.testId || '');
       save(); pageExam(exam.id);
     });
   }
@@ -475,18 +477,33 @@
   async function pagePerformance(arg) {
     if (!(!store.enabled() || ITMC.auth.isAdmin())) { $app.innerHTML = '<p class="card">Admins only.</p>'; return; }
     if (store.enabled()) { $app.innerHTML = '<p class="card">Loading…</p>'; await syncRemote(); }
+    let runs = [];
+    if (store.enabled()) { try { runs = await store.runs(); } catch (e) { /* run tracking not set up yet */ } }
+    else runs = Object.entries(S.runs || {}).map(([exam_id, r]) => ({ exam_id, test_id: r.testId || '', username: r.name || S.studentName || 'me', started_at: r.start }));
+    const runKey = (r) => { const ex = ITMC.getExam(r.exam_id); return r.exam_id + (ex && ex.fresh ? ':' + r.test_id : ''); };
     const groups = new Map();
-    S.attempts.forEach((a) => { const k = testKey(a); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); });
-    if (arg) return performanceDetail(decodeURIComponent(arg), groups.get(decodeURIComponent(arg)) || []);
-    const rows = Array.from(groups.entries()).map(([k, list]) => {
-      const ex = ITMC.getExam(list[0].examId), sc = list.map((a) => a.score), names = new Set(list.map((a) => store.key(a.name)));
-      return { k, ex, list, n: list.length, stu: names.size, avg: sc.reduce((x, y) => x + y, 0) / sc.length, max: Math.max(...sc), min: Math.min(...sc), last: Math.max(...list.map((a) => a.ts)) };
+    const grp = (k) => { if (!groups.has(k)) groups.set(k, { list: [], runs: [] }); return groups.get(k); };
+    S.attempts.forEach((a) => grp(testKey(a)).list.push(a));
+    runs.forEach((r) => { if (ITMC.getExam(r.exam_id)) grp(runKey(r)).runs.push(r); });
+    if (arg) { const g = groups.get(decodeURIComponent(arg)) || { list: [], runs: [] }; return performanceDetail(decodeURIComponent(arg), g.list, g.runs); }
+    const users = Array.from(new Set([...S.attempts.map((a) => a.name || '—'), ...runs.map((r) => r.username)])).sort((x, y) => x.localeCompare(y));
+    const rows = Array.from(groups.entries()).map(([k, g]) => {
+      const ex = ITMC.getExam((g.list[0] || g.runs[0]).examId || (g.list[0] || g.runs[0]).exam_id);
+      const times = [...g.list.map((a) => a.ts), ...g.runs.map((r) => Number(r.started_at))];
+      return { k, ex, g, last: Math.max(...times) };
     }).sort((x, y) => y.last - x.last);
-    $app.innerHTML = `<h1>Performance</h1><p class="muted">Admin insights: every test taken, with scores of all students. Fixed papers are one test per paper; each generated Diagnostic test has its own Test ID (shared links reuse it).</p>
-      ${rows.length ? `<section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Test ID</th><th>Test</th><th>Students</th><th>Attempts</th><th>Average</th><th>Best</th><th>Lowest</th><th>Last taken</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr><td><code>${esc(r.ex && r.ex.fresh ? r.k.split(':')[1].slice(-8) : r.ex ? r.ex.id : r.k)}</code></td><td>${esc(r.ex ? r.ex.title : r.k)}</td><td>${r.stu}</td><td>${r.n}</td><td>${fmt(r.avg)}</td><td>${fmt(r.max)}</td><td>${fmt(r.min)}</td><td>${new Date(r.last).toLocaleString('en-GB')}</td><td><a class="btn primary" href="#/itmc/performance/${encodeURIComponent(r.k)}">Insights</a></td></tr>`).join('')}</tbody></table></div></section>` : '<p class="card">No completed tests yet.</p>'}`;
+    const cell = (g, u) => {
+      const mine = g.list.filter((a) => (a.name || '—') === u).sort((x, y) => y.score - x.score), run = g.runs.some((r) => r.username === u);
+      if (!mine.length && !run) return '<td class="pc">–</td>';
+      return `<td class="pc">${mine.map((a, i) => `<a href="#/itmc/review/${a.id}" title="${new Date(a.ts).toLocaleString('en-GB')}">${i ? '<span class="muted">' : '<b>'}${fmt(a.score)}${i ? '</span>' : '</b>'}</a>`).join(' · ')}${run ? `${mine.length ? ' ' : ''}<span class="tag inprog">in-progress</span>` : ''}</td>`;
+    };
+    $app.innerHTML = `<h1>Performance</h1><p class="muted">Each row is one test; each column is a student (username). Cells show the score (best first; older attempts in grey) or <span class="tag inprog">in-progress</span> for a student who started but has not submitted. Students who open the same shared link are on the same row.</p>
+      ${rows.length ? `<section class="card"><div class="tbl-wrap"><table class="rules perf"><thead><tr><th>Test ID</th><th>Test</th>${users.map((u) => `<th class="stu" title="${esc(u)}">${esc(u)}</th>`).join('')}<th>Last activity</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr><td><code>${esc(r.ex && r.ex.fresh ? r.k.split(':')[1].slice(-8) : r.ex ? r.ex.id : r.k)}</code></td><td>${esc(r.ex ? r.ex.title : r.k)}</td>${users.map((u) => cell(r.g, u)).join('')}<td>${new Date(r.last).toLocaleString('en-GB')}</td><td><a class="btn primary" href="#/itmc/performance/${encodeURIComponent(r.k)}">Insights</a></td></tr>`).join('')}</tbody></table></div></section>` : '<p class="card">No tests yet.</p>'}`;
   }
-  async function performanceDetail(key, list) {
-    if (!list.length) { $app.innerHTML = '<p class="card">Test not found. <a href="#/itmc/performance">← All tests</a></p>'; return; }
+  async function performanceDetail(key, list, running) {
+    running = running || [];
+    if (!list.length && !running.length) { $app.innerHTML = '<p class="card">Test not found. <a href="#/itmc/performance">← All tests</a></p>'; return; }
+    if (!list.length) { const ex0 = ITMC.getExam(running[0].exam_id); $app.innerHTML = `<p class="crumb"><a href="#/itmc/performance">← All tests</a></p><h1>${esc(ex0.title)}</h1><section class="card"><p>No one has submitted yet.</p><p>${running.map((r) => `${esc(r.username)} <span class="tag inprog">in-progress</span>`).join(' · ')}</p></section>`; return; }
     $app.innerHTML = '<p class="card">Loading answers of all students…</p>';
     const full = [];
     await Promise.all(list.map(async (a) => { let x = a; if (!(a.answers && a.qs) && store.enabled()) { try { x = Object.assign({}, a, (await store.get(a.id)) || {}); } catch (e) { /* keep list data */ } } full.push(x); }));
@@ -503,7 +520,7 @@
     const head = full.map((a) => `<th class="stu"><a href="#/itmc/review/${a.id}" title="Open full review">${esc(a.name || '—')}</a></th>`).join('');
     const tid = ex && ex.fresh ? (full[0].testId || full[0].id) : ex.id;
     $app.innerHTML = `<p class="crumb"><a href="#/itmc/performance">← All tests</a></p><h1>${esc(ex ? ex.title : key)} <code>${esc(String(tid).slice(-8))}</code></h1>
-      <section class="card"><h2>Scores</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>#</th><th>Student</th><th>Total</th><th>Part 1</th><th>Part 2</th><th>Part 3</th><th>Bonus</th><th>Date</th><th>Time</th><th></th></tr></thead><tbody>${full.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.name || '—')}</td><td><b>${fmt(a.score)}</b></td>${[1, 2, 3, 4].map((k) => `<td>${fmt((a.parts || {})[k] || 0)}</td>`).join('')}<td>${new Date(a.ts).toLocaleDateString('en-GB')}</td><td>${mmss(a.used || 0)}</td><td><a class="btn" href="#/itmc/review/${a.id}">Review</a></td></tr>`).join('')}</tbody></table></div></section>
+      <section class="card"><h2>Scores</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>#</th><th>Student</th><th>Total</th><th>Part 1</th><th>Part 2</th><th>Part 3</th><th>Bonus</th><th>Date</th><th>Time</th><th></th></tr></thead><tbody>${full.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.name || '—')}</td><td><b>${fmt(a.score)}</b></td>${[1, 2, 3, 4].map((k) => `<td>${fmt((a.parts || {})[k] || 0)}</td>`).join('')}<td>${new Date(a.ts).toLocaleDateString('en-GB')}</td><td>${mmss(a.used || 0)}</td><td><a class="btn" href="#/itmc/review/${a.id}">Review</a></td></tr>`).join('')}${running.filter((r) => !full.some((a) => (a.name || '—') === r.username)).map((r) => `<tr><td>–</td><td>${esc(r.username)}</td><td colspan="8"><span class="tag inprog">in-progress</span> since ${new Date(Number(r.started_at)).toLocaleString('en-GB')}</td></tr>`).join('')}</tbody></table></div></section>
       <section class="card"><h2>By topic (correct / questions)</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>Topic</th><th>All students</th>${head}</tr></thead><tbody>${topicRows.map((r) => `<tr><td>${r.t.icon} ${esc(r.t.name)}</td><td class="pc ${level(r.tot)}"><b>${r.tot.n ? Math.round((100 * r.tot.ok) / r.tot.n) : 0}%</b></td>${r.cells.map(pctCell).join('')}</tr>`).join('')}</tbody></table></div></section>
       ${withAns.length ? `<section class="card"><h2>Hardest questions</h2><ol>${hardest.map((r) => `<li><b>Q${r.q.no}</b> (${esc(topicName(r.q.topic))}) – ${Math.round(r.rate * 100)}% correct</li>`).join('')}</ol></section>` : ''}
       <section class="card"><h2>By question</h2><p class="muted small">✅ correct · ❌ wrong · ⚪ blank. Click a question to see its text and each student's answer.</p><div class="tbl-wrap"><table class="rules qmatrix"><thead><tr><th>Q</th><th>Topic</th><th>Correct</th><th>Right</th>${head}</tr></thead><tbody>${qRows.map((r) => `<tr class="qrow" data-q="${r.q.no}"><td><a href="#" class="qopen">${r.q.no}</a></td><td>${esc(topicName(r.q.topic))}</td><td>${esc(ITMC.showCorrect(r.q))}</td><td class="pc ${level({ ok: r.ok, n: withAns.length })}">${Math.round(r.rate * 100)}%</td>${r.c.map((s) => `<td>${sym[s]}</td>`).join('')}</tr><tr class="qdet" data-for="${r.q.no}" hidden><td colspan="${4 + full.length}"><p>${esc(r.q.text)}</p>${r.q.options ? `<p class="small">${r.q.options.map((o, i) => `${'ABCDEFGH'[i]}. ${esc(o)}`).join(' · ')}</p>` : ''}<p class="small"><b>Correct: ${esc(ITMC.showCorrect(r.q))}</b>${r.q.explain ? ' – ' + esc(r.q.explain) : ''}</p><p class="small">${full.map((a) => `${esc(a.name || '—')}: <b>${a.answers ? esc(ITMC.showAnswer(r.q, a.answers[r.q.id])) : '–'}</b>`).join(' · ')}</p></td></tr>`).join('')}</tbody></table></div></section>`;

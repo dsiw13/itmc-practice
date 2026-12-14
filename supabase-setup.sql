@@ -41,12 +41,21 @@ create table if not exists public.sessions (
 );
 
 -- lock the tables: no direct access from the browser at all
+create table if not exists public.runs (
+  space      text not null,
+  exam_id    text not null,
+  test_id    text not null default '',
+  username   text not null,
+  started_at bigint not null,
+  primary key (space, exam_id, test_id, username)
+);
+alter table public.runs enable row level security;
 alter table public.attempts enable row level security;
 alter table public.accounts enable row level security;
 alter table public.sessions enable row level security;
 drop policy if exists "public read"   on public.attempts;
 drop policy if exists "public insert" on public.attempts;
-revoke all on public.attempts, public.accounts, public.sessions from anon, authenticated;
+revoke all on public.attempts, public.accounts, public.sessions, public.runs from anon, authenticated;
 
 -- ---------- helpers (not callable from the browser) ----------
 create or replace function public._sess(p_token text) returns public.accounts
@@ -194,6 +203,7 @@ begin
             e->'parts', e->'by_topic', e->'answers', case when jsonb_typeof(e->'qs') = 'array' then e->'qs' else null end,
             coalesce((e->>'timed')::boolean, true), coalesce((e->>'used')::numeric, 0), coalesce(left(e->>'test_id', 40), ''))
     on conflict (id) do nothing;
+    delete from public.runs where space = e->>'space' and exam_id = e->>'exam_id' and username = a.username and test_id = coalesce(left(e->>'test_id', 40), '');
     n := n + 1;
   end loop;
   return n;
@@ -207,8 +217,32 @@ declare a public.accounts; r jsonb;
 begin
   a := public._sess(p_token);
   if not public._can(a, p_space) then raise exception 'forbidden'; end if;
-  select jsonb_build_object('exam_id', exam_id, 'qs', qs) into r from public.attempts where space = p_space and id = p_id and qs is not null;
+  select jsonb_build_object('exam_id', exam_id, 'qs', qs) into r from public.attempts where space = p_space and (id = p_id or test_id = p_id) and qs is not null order by ts limit 1;
   return r;
+end $$;
+
+-- In-progress tracking: a student who started a test and has not submitted yet
+create or replace function public.run_start(p_token text, p_space text, p_exam text, p_test text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts;
+begin
+  a := public._sess(p_token);
+  if not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  insert into public.runs(space, exam_id, test_id, username, started_at)
+  values (p_space, left(p_exam, 40), coalesce(left(p_test, 40), ''), a.username, (extract(epoch from now()) * 1000)::bigint)
+  on conflict (space, exam_id, test_id, username) do update set started_at = excluded.started_at;
+  return true;
+end $$;
+
+create or replace function public.run_list(p_token text, p_space text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts;
+begin
+  a := public._sess(p_token);
+  if not a.is_admin then raise exception 'forbidden'; end if;
+  delete from public.runs where started_at < (extract(epoch from now()) * 1000)::bigint - 6 * 3600 * 1000;
+  return coalesce((select jsonb_agg(jsonb_build_object('exam_id', exam_id, 'test_id', test_id, 'username', username, 'started_at', started_at))
+    from public.runs where space = p_space), '[]'::jsonb);
 end $$;
 
 create or replace function public.att_seen(p_token text, p_space text, p_exam text) returns jsonb
@@ -225,5 +259,5 @@ end $$;
 grant execute on function
   public.auth_login(text, text), public.auth_me(text), public.auth_logout(text), public.auth_change_password(text, text, text),
   public.acct_list(text), public.acct_save(text, text, text, text[], boolean, boolean), public.acct_delete(text, text),
-  public.att_list(text, text), public.att_get(text, text, text), public.att_add(text, jsonb), public.att_seen(text, text, text), public.att_qs(text, text, text)
+  public.att_list(text, text), public.att_get(text, text, text), public.att_add(text, jsonb), public.att_seen(text, text, text), public.att_qs(text, text, text), public.run_start(text, text, text, text), public.run_list(text, text)
   to anon;

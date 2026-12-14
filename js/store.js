@@ -74,6 +74,8 @@
       if (list.length) await rpc('att_add', { p_token: tok(), p_rows: list.map(toRow) });
     },
     async qs(id) { return rpc('att_qs', { p_token: tok(), p_space: space(), p_id: id }); },
+    async runStart(examId, testId) { try { await rpc('run_start', { p_token: tok(), p_space: space(), p_exam: examId, p_test: testId || '' }); } catch (e) { /* tracking only */ } },
+    async runs() { return rpc('run_list', { p_token: tok(), p_space: space() }); },
     async seen(_name, examId) { return new Set(await rpc('att_seen', { p_token: tok(), p_space: space(), p_exam: examId })); },
   };
 })(globalThis);
