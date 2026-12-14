@@ -560,7 +560,11 @@
       return;
     }
     setNav(space, page);
-    document.querySelectorAll('nav a.admin-only').forEach((x) => { x.hidden = !(!store.enabled() || ITMC.auth.isAdmin()); });
+    { // admin-only tab: added/removed by script so it never depends on a cached index.html
+      const isAdm = !store.enabled() || ITMC.auth.isAdmin(); let pl = navEl && navEl.querySelector('a[data-nav="performance"]');
+      if (isAdm && navEl && !pl) { pl = document.createElement('a'); pl.href = '#/itmc/performance'; pl.dataset.nav = 'performance'; pl.textContent = 'Performance'; navEl.appendChild(pl); }
+      if (!isAdm && pl) pl.remove();
+    }
     document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ '': 'home', topics: 'topics', topic: 'topics', exams: 'exams', review: 'exams', glossary: 'glossary', history: 'history', performance: 'performance', exam: arg === 'diag' ? 'diag' : 'exams' }[page || ''] || 'home')));
     if (page === 'topics') pageTopics();
     else if (page === 'topic') pageTopic(arg);
