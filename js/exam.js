@@ -58,9 +58,21 @@
     },
   };
 
+  /* Diagnostic blueprint: copy the exact topic-by-position structure of one real paper
+     (Official 2019, Past papers 1-4 added 12 Dec, ITMC 2011-2025 added 14 Dec), chosen at random per test. */
+  ITMC.REAL_PLAN_KEYS = ['official2019', 'paper1', 'paper2', 'paper3', 'paper4', 'itmc2011', 'itmc2012', 'itmc2013', 'itmc2020', 'itmc2021', 'itmc2022', 'itmc2023', 'itmc2025'];
+  ITMC.realPlan = function (r) {
+    const P = ITMC.PAPERS || {}, keys = ITMC.REAL_PLAN_KEYS.filter((k) => (P[k] || []).length === 30);
+    if (!keys.length) return BLUEPRINTS.diag;
+    const key = r.pick(keys), qs = P[key];
+    const of = (a, b) => qs.filter((q) => q.no >= a && q.no <= b).sort((x, y) => x.no - y.no).map((q) => q.topic);
+    const p3 = of(25, 29).map((t) => (t === 11 ? 8 : t)); // part 3 uses ordinary topics; 11 is reserved for the bonus
+    return { p1: of(1, 12), p2: of(13, 24), p3, p4: [11], from: key };
+  };
+
   ITMC.buildExam = function (seed, bp, avoid) {
     const r = ITMC.rng(seed);
-    const plan = bp ? BLUEPRINTS[bp] : {
+    const plan = bp === 'diag' ? ITMC.realPlan(r) : bp ? BLUEPRINTS[bp] : {
       p1: r.shuffle([1, 1, 2, 3, 9, 10, 5, 6, 4, 7, 8, 3]),
       p2: r.shuffle([2, 4, 5, 5, 6, 6, 7, 7, 8, 8, 3, 4]),
       p3: r.shuffle([2, 4, 5, 6, 7, 8, 3]).slice(0, 5),
@@ -91,7 +103,7 @@
   };
 
   ITMC.EXAMS = [
-    { id: 'diag', added: '2026-12-11', title: 'Diagnostic test', desc: 'Covers all 11 topics in the real 29 + 1 bonus structure. Every new attempt generates a brand-new set of questions, never repeating earlier attempts.', seed: 2026, bp: 'diag', fresh: true },
+    { id: 'diag', added: '2026-12-11', title: 'Diagnostic test', desc: 'Every new attempt copies the exact topic-by-question structure of one of the 13 real papers (2011-2025, Official 2019 and Past papers 1-4) with brand-new questions, never repeating earlier attempts.', seed: 2026, bp: 'diag', fresh: true },
     { id: 'mock1', added: '2026-12-11', title: 'Mock exam 1', desc: 'Full 90-minute practice paper.', seed: 101 },
     { id: 'mock2', added: '2026-12-11', title: 'Mock exam 2', desc: 'Full 90-minute practice paper.', seed: 202 },
     { id: 'mock3', added: '2026-12-11', title: 'Mock exam 3', desc: 'Full 90-minute practice paper.', seed: 303 },
