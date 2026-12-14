@@ -61,8 +61,8 @@
   };
 
   /* ---- exam history of the current space ---- */
-  const toRow = (a) => ({ id: a.id, space: a.space || space(), exam_id: a.examId, ts: a.ts, score: a.score, parts: a.parts, by_topic: a.byTopic, answers: a.answers || {}, qs: a.qs || null, timed: !!a.timed, used: a.used || 0 });
-  const fromRow = (r) => Object.assign({ id: r.id, examId: r.exam_id, ts: Number(r.ts), name: r.name, score: Number(r.score), parts: r.parts, byTopic: r.by_topic, timed: r.timed, used: Number(r.used) }, r.answers ? { answers: r.answers } : {}, r.qs ? { qs: r.qs } : {});
+  const toRow = (a) => ({ id: a.id, space: a.space || space(), exam_id: a.examId, ts: a.ts, score: a.score, parts: a.parts, by_topic: a.byTopic, answers: a.answers || {}, qs: a.qs || null, test_id: a.testId || '', timed: !!a.timed, used: a.used || 0 });
+  const fromRow = (r) => Object.assign({ id: r.id, examId: r.exam_id, ts: Number(r.ts), name: r.name, testId: r.test_id || '', score: Number(r.score), parts: r.parts, byTopic: r.by_topic, timed: r.timed, used: Number(r.used) }, r.answers ? { answers: r.answers } : {}, r.qs ? { qs: r.qs } : {});
   ITMC.store = {
     enabled,
     key,
@@ -73,6 +73,7 @@
       list = [].concat(list);
       if (list.length) await rpc('att_add', { p_token: tok(), p_rows: list.map(toRow) });
     },
+    async qs(id) { return rpc('att_qs', { p_token: tok(), p_space: space(), p_id: id }); },
     async seen(_name, examId) { return new Set(await rpc('att_seen', { p_token: tok(), p_space: space(), p_exam: examId })); },
   };
 })(globalThis);

@@ -171,3 +171,5 @@ tr.bad td{background:#fff5f5}.lesson summary{cursor:pointer}
 .bi.txt{border-radius:4px}.bi.txt i{font-style:normal;font-size:.7em;opacity:.6}
 .bi.bool{background:rgba(0,0,0,.2);color:#fff;border-radius:4px;min-width:34px;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,8px 100%,0 50%);padding:2px 12px}
 .blk-h{gap:16px;padding-bottom:6px}
+.date-sec{margin:22px 0 8px;padding-top:6px;border-top:2px solid var(--line)}.date-sec:first-of-type{border-top:0}
+.rules tr.me td{background:#eef0ff;font-weight:600}.shared-note{border-left:6px solid var(--brand)}

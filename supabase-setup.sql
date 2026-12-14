@@ -21,6 +21,7 @@ create table if not exists public.attempts (
 );
 alter table public.attempts add column if not exists space text not null default 'itmc';
 alter table public.attempts add column if not exists username text not null default '';
+alter table public.attempts add column if not exists test_id text not null default '';
 create index if not exists attempts_space_idx on public.attempts (space, ts desc);
 create index if not exists attempts_user_idx  on public.attempts (space, username, exam_id, ts desc);
 
@@ -167,7 +168,7 @@ begin
   a := public._sess(p_token);
   if not public._can(a, p_space) then raise exception 'forbidden'; end if;
   return coalesce((select jsonb_agg(x) from (
-    select jsonb_build_object('id', id, 'exam_id', exam_id, 'ts', ts, 'name', name, 'username', username, 'score', score, 'parts', parts, 'by_topic', by_topic, 'timed', timed, 'used', used) x
+    select jsonb_build_object('id', id, 'exam_id', exam_id, 'ts', ts, 'name', name, 'username', username, 'score', score, 'parts', parts, 'by_topic', by_topic, 'timed', timed, 'used', used, 'test_id', test_id) x
       from public.attempts where space = p_space and (a.is_admin or username = a.username) order by ts desc limit 1000) q), '[]'::jsonb);
 end $$;
 
@@ -188,14 +189,26 @@ begin
   a := public._sess(p_token);
   for e in select * from jsonb_array_elements(p_rows) loop
     if not public._can(a, e->>'space') then raise exception 'forbidden'; end if;
-    insert into public.attempts(id, space, exam_id, ts, name, name_key, username, score, parts, by_topic, answers, qs, timed, used)
+    insert into public.attempts(id, space, exam_id, ts, name, name_key, username, score, parts, by_topic, answers, qs, timed, used, test_id)
     values (e->>'id', e->>'space', e->>'exam_id', (e->>'ts')::bigint, a.username, a.username, a.username, (e->>'score')::numeric,
             e->'parts', e->'by_topic', e->'answers', case when jsonb_typeof(e->'qs') = 'array' then e->'qs' else null end,
-            coalesce((e->>'timed')::boolean, true), coalesce((e->>'used')::numeric, 0))
+            coalesce((e->>'timed')::boolean, true), coalesce((e->>'used')::numeric, 0), coalesce(left(e->>'test_id', 40), ''))
     on conflict (id) do nothing;
     n := n + 1;
   end loop;
   return n;
+end $$;
+
+-- Shared test: any signed-in user with access to the space can load the exam id + question list of an attempt
+-- (never the answers, name or score), so a student can take exactly the same questions.
+create or replace function public.att_qs(p_token text, p_space text, p_id text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts; r jsonb;
+begin
+  a := public._sess(p_token);
+  if not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  select jsonb_build_object('exam_id', exam_id, 'qs', qs) into r from public.attempts where space = p_space and id = p_id and qs is not null;
+  return r;
 end $$;
 
 create or replace function public.att_seen(p_token text, p_space text, p_exam text) returns jsonb
@@ -212,5 +225,5 @@ end $$;
 grant execute on function
   public.auth_login(text, text), public.auth_me(text), public.auth_logout(text), public.auth_change_password(text, text, text),
   public.acct_list(text), public.acct_save(text, text, text, text[], boolean, boolean), public.acct_delete(text, text),
-  public.att_list(text, text), public.att_get(text, text, text), public.att_add(text, jsonb), public.att_seen(text, text, text)
+  public.att_list(text, text), public.att_get(text, text, text), public.att_add(text, jsonb), public.att_seen(text, text, text), public.att_qs(text, text, text)
   to anon;

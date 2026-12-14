@@ -91,18 +91,26 @@
   };
 
   ITMC.EXAMS = [
-    { id: 'diag', title: 'Diagnostic test', desc: 'Covers all 11 topics in the real 29 + 1 bonus structure. Every new attempt generates a brand-new set of questions, never repeating earlier attempts.', seed: 2026, bp: 'diag', fresh: true },
-    { id: 'mock1', title: 'Mock exam 1', desc: 'Full 90-minute practice paper.', seed: 101 },
-    { id: 'mock2', title: 'Mock exam 2', desc: 'Full 90-minute practice paper.', seed: 202 },
-    { id: 'mock3', title: 'Mock exam 3', desc: 'Full 90-minute practice paper.', seed: 303 },
-    { id: 'mock4', title: 'Mock exam 4', desc: 'Full 90-minute practice paper.', seed: 404 },
-    { id: 'mock5', title: 'Mock exam 5', desc: 'Full 90-minute practice paper.', seed: 505 },
-    { id: 'mock6', title: 'Mock exam 6', desc: 'Full 90-minute practice paper.', seed: 606 },
-    { id: 'official2019', title: 'Official ITMC 2019 (Grade 4)', desc: 'The real 2019 national paper (29 questions + 1 bonus). Questions 1-29 are the same as Past paper 1. Medal estimate uses the ITMC rule thresholds (2019 cut-offs are not published).', paper: 'official2019', cutBasis: 'rule' },
-    { id: 'paper1', title: 'Past paper 1', desc: 'Real ITMC 2018 Preliminary paper (CodeMath collection), with figures.', paper: 'paper1' },
-    { id: 'paper2', title: 'Past paper 2', desc: 'Real past ITMC Grade 4 paper (CodeMath collection).', paper: 'paper2' },
-    { id: 'paper3', title: 'Past paper 3', desc: 'Real past ITMC Grade 4 paper (CodeMath collection); multi-part items adapted to one answer.', paper: 'paper3' },
-    { id: 'paper4', title: 'Past paper 4', desc: 'Real past ITMC Grade 4 paper (CodeMath collection); multi-part items adapted to one answer.', paper: 'paper4' },
+    { id: 'diag', added: '2026-12-11', title: 'Diagnostic test', desc: 'Covers all 11 topics in the real 29 + 1 bonus structure. Every new attempt generates a brand-new set of questions, never repeating earlier attempts.', seed: 2026, bp: 'diag', fresh: true },
+    { id: 'mock1', added: '2026-12-11', title: 'Mock exam 1', desc: 'Full 90-minute practice paper.', seed: 101 },
+    { id: 'mock2', added: '2026-12-11', title: 'Mock exam 2', desc: 'Full 90-minute practice paper.', seed: 202 },
+    { id: 'mock3', added: '2026-12-11', title: 'Mock exam 3', desc: 'Full 90-minute practice paper.', seed: 303 },
+    { id: 'mock4', added: '2026-12-11', title: 'Mock exam 4', desc: 'Full 90-minute practice paper.', seed: 404 },
+    { id: 'mock5', added: '2026-12-11', title: 'Mock exam 5', desc: 'Full 90-minute practice paper.', seed: 505 },
+    { id: 'mock6', added: '2026-12-11', title: 'Mock exam 6', desc: 'Full 90-minute practice paper.', seed: 606 },
+    { id: 'official2019', added: '2026-12-12', title: 'Official ITMC 2019 (Grade 4)', desc: 'The real 2019 national paper (29 questions + 1 bonus). Questions 1-29 are the same as Past paper 1. Medal estimate uses the ITMC rule thresholds (2019 cut-offs are not published).', paper: 'official2019', cutBasis: 'rule' },
+    { id: 'paper1', added: '2026-12-12', title: 'Past paper 1', desc: 'Real ITMC 2018 Preliminary paper (CodeMath collection), with figures.', paper: 'paper1' },
+    { id: 'paper2', added: '2026-12-12', title: 'Past paper 2', desc: 'Real past ITMC Grade 4 paper (CodeMath collection).', paper: 'paper2' },
+    { id: 'paper3', added: '2026-12-12', title: 'Past paper 3', desc: 'Real past ITMC Grade 4 paper (CodeMath collection); multi-part items adapted to one answer.', paper: 'paper3' },
+    { id: 'paper4', added: '2026-12-12', title: 'Past paper 4', desc: 'Real past ITMC Grade 4 paper (CodeMath collection); multi-part items adapted to one answer.', paper: 'paper4' },
+    { id: 'itmc2011', added: '2026-12-14', title: 'ITMC 2011 (Grade 4)', desc: 'Real ITMC 2011 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2011', cutBasis: 'rule' },
+    { id: 'itmc2012', added: '2026-12-14', title: 'ITMC 2012 (Grade 4)', desc: 'Real ITMC 2012 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2012', cutBasis: 'rule' },
+    { id: 'itmc2013', added: '2026-12-14', title: 'ITMC 2013 (Grade 4)', desc: 'Real ITMC 2013 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2013', cutBasis: 'rule' },
+    { id: 'itmc2020', added: '2026-12-14', title: 'ITMC 2020 (Grade 4)', desc: 'Real ITMC 2020 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2020', cutBasis: 'rule' },
+    { id: 'itmc2021', added: '2026-12-14', title: 'ITMC 2021 (Grade 4)', desc: 'Real ITMC 2021 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2021', cutBasis: 'rule' },
+    { id: 'itmc2022', added: '2026-12-14', title: 'ITMC 2022 (Grade 4)', desc: 'Real ITMC 2022 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2022', cutBasis: 'rule' },
+    { id: 'itmc2023', added: '2026-12-14', title: 'ITMC 2023 (Grade 4)', desc: 'Real ITMC 2023 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2023', cutBasis: 'rule' },
+    { id: 'itmc2025', added: '2026-12-14', title: 'ITMC 2025 (Grade 4)', desc: 'Real ITMC 2025 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2025', cutBasis: 'rule' },
   ];
   ITMC.getExam = (id) => ITMC.EXAMS.find((e) => e.id === id);
   /* Real past papers (static data in js/papers/*.js) -> the same question objects the generators produce */
