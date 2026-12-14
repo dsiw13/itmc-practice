@@ -100,10 +100,15 @@
 
   function pageTopics() {
     const st = strength();
-    $app.innerHTML = `<h1>Revision topics</h1><p class="muted">Each topic has a short theory summary, worked examples and self-marked exercises. Work through all 11 topics once.</p>
+    $app.innerHTML = `<h1>Revision topics</h1><p class="muted">Each topic has a short theory summary, worked examples and self-marked exercises. Work through all ${ITMC.TOPICS.length} topics once.</p>
       <div class="grid">${ITMC.TOPICS.map((t) => `<a class="card topic ${level(st[t.id])}" href="#/itmc/topic/${t.id}"><div class="ti">${t.icon}</div><div><b>${t.id}. ${esc(t.name)}</b><div class="muted">${esc(t.en)}</div><div class="muted small">${st[t.id].n ? `${st[t.id].n} answered · ${Math.round((100 * st[t.id].ok) / st[t.id].n)}% correct` : 'Not started'}</div></div></a>`).join('')}</div>`;
   }
 
+  function samplesHtml(id) {
+    const rows = ITMC.TOPIC_SAMPLES[id].map(([k, no]) => { const p = ((ITMC.PAPERS || {})[k] || []).find((x) => x.no === no), e = ITMC.EXAMS.find((x) => x.paper === k); return p && e ? [e, p] : null; }).filter(Boolean);
+    return `<section class="card"><h2>Samples from the real papers <small>(${rows.length} questions from ITMC 2011–2025)</small></h2><p class="muted small">Real fraction questions taken from the 8 papers added on 14 Dec. Tap a question to see the answer and the working.</p>
+      ${rows.map(([e, p]) => `<details class="ex"><summary><b>${esc(e.title.replace(' (Grade 4)', ''))} · Q${p.no}</b> – ${esc(p.text)}</summary>${p.img ? `<p><img src="${esc(p.img)}" alt="figure" style="max-width:100%"></p>` : ''}${p.options ? `<p class="small">${p.options.map((o, i) => `${'ABCDEFGH'[i]}. ${esc(o)}`).join(' · ')}</p>` : ''}<p><b>Answer: ${esc(String(p.ans))}</b></p><p>${esc(p.explain || '')}</p><p class="small"><a href="#/itmc/preview/${e.id}">Open the whole paper</a></p></details>`).join('')}</section>`;
+  }
   function pageTopic(id) {
     id = Number(id);
     const t = ITMC.TOPICS.find((x) => x.id === id), th = ITMC.THEORY[id];
@@ -116,6 +121,7 @@
       <section class="card"><h2>Key ideas</h2><ul class="key">${th.key.map((k) => `<li>${esc(k)}</li>`).join('')}</ul>
         <h3>Worked examples (tap to reveal)</h3>${th.ex.map(([q, a]) => `<details class="ex"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}
         <h3>Exam vocabulary <a class="small" href="#/itmc/glossary">(full glossary)</a></h3><dl class="vocab">${th.vocab.map((v) => vocabItem(ITMC.GLOSSARY.find((x) => x[0] === v))).join('')}</dl></section>
+      ${(ITMC.TOPIC_SAMPLES || {})[id] ? samplesHtml(id) : ''}
       <section><div class="row"><h2>Exercises</h2><button class="btn" id="newset">🔄 New set</button></div><div id="qs"></div></section>`;
     const draw = () => {
       const box = $app.querySelector('#qs'); box.innerHTML = '';

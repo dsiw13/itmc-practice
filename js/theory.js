@@ -182,5 +182,25 @@
       ],
       vocab: ['exactly', 'how many ways', 'arrange', 'to be sure', 'smallest / largest possible', 'different / distinct', 'sequence', 'at least / at most'],
     },
-  };
+      12: {
+      key: [
+        'A fraction a/b means a of b equal parts. The denominator b is how many equal parts the whole is cut into; the numerator a is how many parts you take.',
+        '"a/b of N": divide N by b first, then multiply by a. So 3/5 of 40 = 40 ÷ 5 × 3 = 24.',
+        '"a/b of c/d" means multiply: a/b × c/d = (a × c)/(b × d). For example 2/3 of 3/4 = 6/12 = 1/2.',
+        'Adding or subtracting: use a common denominator, then add the numerators only. 1/4 + 1/6 = 3/12 + 2/12 = 5/12. Never add the denominators.',
+        'Same denominator: 1/n + 2/n + … + k/n = (1 + 2 + … + k)/n.',
+        'Comparing: use a common denominator or decimals. With the same numerator, the smaller denominator is the bigger fraction (1/3 > 1/5).',
+        '"Of the remainder": after taking a/b of the whole, only (b − a)/b is left, and the next fraction applies to that part. Draw a bar and work backwards from the known amount.',
+        'Add the same number to numerator and denominator: the difference between them does not change. Use it as the fixed number of parts.',
+        'Simplest form: divide numerator and denominator by their HCF.',
+      ],
+      ex: [
+        ['Find 3/4 of 2/5 of 80.', '2/5 of 80 = 32, then 3/4 of 32 = 24.'],
+        ['A tank is 1/3 full. After adding 20 litres it is 3/5 full. How many litres does it hold when full?', '3/5 − 1/3 = 9/15 − 5/15 = 4/15 of the tank is 20 litres, so 1/15 is 5 litres and the full tank is 75 litres.'],
+        ['Sam spent 1/2 of his money, then 1/3 of what was left. He has 20 baht left. How much did he start with?', 'After the first spend 1/2 is left; after the second, 2/3 of that remains = 1/3 of the start. 1/3 of the start is 20 baht, so the start was 60 baht.'],
+        ['A group has 16 boys and 14 girls, then 4 more girls join. What fraction are girls?', 'Girls: 18, everyone: 34. 18/34 = 9/17.'],
+      ],
+      vocab: ['fraction', 'numerator / denominator', 'simplest form', 'common denominator', 'of (multiply)', 'remaining / left'],
+    },
+};
 })(globalThis);

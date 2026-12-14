@@ -17,6 +17,7 @@
     { id: 9, name: 'Time & measurement', en: 'Calendar, clock, units', icon: '⏰' },
     { id: 10, name: 'Data & probability', en: 'Charts, averages, chance', icon: '📊' },
     { id: 11, name: 'Bonus (20-point) problems', en: 'Multi-step challenge questions', icon: '⭐' },
+    { id: 12, name: 'Fractions', en: 'Parts of a whole, fraction of a fraction, comparing and adding', icon: '🍰' },
   ];
 
   const NAMES = ['Ann', 'Ben', 'Cara', 'Dan', 'Eva', 'Finn', 'Gus', 'Hana', 'Ivy', 'Jack', 'Kim', 'Leo', 'Mia', 'Nam', 'Lan', 'Minh', 'Linh', 'Bao'];
@@ -1144,6 +1145,127 @@
       explain: `The total ${T} stays the same. At the start the first bag is ${a}/${a + b} of the total = ${A}; afterwards it is ${c}/${c + d} of the total = ${A - m}. The ${m} moved ${it} are the difference: ${a}/${a + b} − ${c}/${c + d} = ${a * (c + d) - c * (a + b)}/${(a + b) * (c + d)} of the total. So the total is ${T}, and the first bag had ${A}.`,
     };
   });
+
+  /* ---- 12. Fractions ---- */
+  const FR = [[1, 2], [1, 3], [2, 3], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [1, 6], [5, 6], [3, 8], [1, 10], [3, 10], [2, 7]];
+  const dstr = (ans, list) => { const out = []; list.forEach((x) => { if (x !== ans && !out.includes(x)) out.push(x); }); return out.slice(0, 3); };
+  add('12a', 12, (r, lv) => {
+    const [a, b] = r.pick(FR), N = b * r.int(3, 8 + lv * 12), part = (N * a) / b, left = N - part, ask = r.pick(['part', 'left']);
+    const it = r.pick(['stickers', 'marbles', 'apples', 'pages']), who = r.pick(NAMES);
+    chk(Number.isInteger(part), '12a');
+    return {
+      text: `${who} has ${N} ${it}. ${who} gives away ${a}/${b} of them. How many ${it} ${ask === 'part' ? 'does ' + who + ' give away' : 'does ' + who + ' have left'}?`,
+      ans: ask === 'part' ? part : left, distract: D(ask === 'part' ? part : left, [part + left === N ? (ask === 'part' ? left : part) : 0, N / b, N - a, part + a]),
+      explain: `1/${b} of ${N} is ${N} ÷ ${b} = ${N / b}. So ${a}/${b} is ${N / b} × ${a} = ${part} ${it}, and ${N} − ${part} = ${left} are left.`,
+    };
+  });
+  add('12b', 12, (r, lv) => {
+    const [a, b] = r.pick([[1, 2], [1, 3], [1, 4], [2, 5], [3, 4], [2, 3], [1, 5]]), [c, d] = r.pick([[1, 2], [1, 3], [1, 4], [3, 5], [2, 3], [1, 5]]);
+    const N = b * d * r.int(1, 2 + lv * 3), s1 = (N * a) / b, rest1 = N - s1, s2 = (rest1 * c) / d, left = rest1 - s2;
+    chk(Number.isInteger(s1) && Number.isInteger(s2) && left > 0, '12b');
+    return {
+      text: `Mai has ${N * 1000} dong. She spends ${a}/${b} of it on a book, then spends ${c}/${d} of the money that is left on lunch. How many dong does she have left?`,
+      ans: left * 1000, distract: D(left * 1000, [s2 * 1000, rest1 * 1000, (N - s1 - (N * c) / d) * 1000 > 0 ? (N - s1 - (N * c) / d) * 1000 : 0]),
+      explain: `Book: ${a}/${b} × ${N * 1000} = ${s1 * 1000}, so ${rest1 * 1000} is left. Lunch: ${c}/${d} of ${rest1 * 1000} = ${s2 * 1000}. Left: ${rest1 * 1000} − ${s2 * 1000} = ${left * 1000} dong.`,
+    };
+  });
+  add('12c', 12, (r, lv) => {
+    const [a, b] = r.pick([[1, 2], [2, 3], [1, 3], [3, 4], [1, 4]]), [c, d] = r.pick([[3, 4], [2, 3], [5, 7], [1, 2], [3, 5], [2, 5]]);
+    const k = r.int(1, 2 + lv), N = b * d * k, ans = (N * a * c) / (b * d);
+    chk(Number.isInteger(ans), '12c');
+    return {
+      text: `${N} equal small squares make up a figure. To shade ${a}/${b} of ${c}/${d} of the whole figure, how many small squares must be shaded?`,
+      ans, distract: D(ans, [(N * a) / b, (N * c) / d, ans * 2]),
+      explain: `${c}/${d} of ${N} is ${(N * c) / d}. Then ${a}/${b} of ${(N * c) / d} is ${ans}. (A fraction "of" a fraction means multiply: ${a}/${b} × ${c}/${d} = ${frac(a * c, b * d)}.)`,
+    };
+  });
+  add('12d', 12, (r, lv) => {
+    const n = r.pick([2, 3, 4, 5, 6, 7, 9]), ks = [];
+    for (let k = 5; k <= 12 + lv * 8; k++) if (((k * (k + 1)) / 2) % n === 0) ks.push(k);
+    const k = r.pick(ks), ans = (k * (k + 1)) / 2 / n;
+    return {
+      text: `Let T = 1/${n} + 2/${n} + 3/${n} + … + ${k}/${n}. Find the value of T.`,
+      ans, distract: D(ans, [(k * (k + 1)) / 2, ans + n, k * (k - 1) / 2 / n]),
+      explain: `All the fractions have the same denominator, so add the numerators: 1 + 2 + … + ${k} = ${k} × ${k + 1} ÷ 2 = ${(k * (k + 1)) / 2}. Then T = ${(k * (k + 1)) / 2}/${n} = ${ans}.`,
+    };
+  });
+  add('12e', 12, (r, lv) => {
+    for (let t = 0; t < 200; t++) {
+      const set = [];
+      while (set.length < 4) { const d = r.int(3, 9 + lv * 3), n = r.int(1, d - 1); if (!set.some(([x, y]) => x * d === y * n)) set.push([n, d]); }
+      const vals = set.map(([n, d]) => n / d), top = Math.max(...vals);
+      if (vals.filter((v) => Math.abs(v - top) < 0.04).length > 1) continue;
+      const best = set[vals.indexOf(top)], ans = best[0] + '/' + best[1], dis = set.filter((x) => x !== best).map(([n, d]) => n + '/' + d);
+      return {
+        text: `Which of these fractions is the greatest: ${set.map(([n, d]) => n + '/' + d).join(', ')}?`,
+        ans, distract: dis,
+        explain: `Turn them into decimals: ${set.map(([n, d]) => `${n}/${d} ≈ ${(n / d).toFixed(3)}`).join(', ')}. The greatest is ${ans}. (Or use a common denominator.)`,
+      };
+    }
+    throw new Error('12e');
+  }, { fillOk: false });
+  add('12f', 12, (r, lv) => {
+    for (let t = 0; t < 200; t++) {
+      const bo = r.int(8, 20 + lv * 10), gi = r.int(8, 20 + lv * 10), z = r.int(2, 10);
+      const tot = bo + gi + z, ans = frac(gi + z, tot);
+      const dis = dstr(ans, [frac(gi, bo + gi), frac(gi + z, bo + gi), frac(bo, tot), frac(z, tot), frac(gi, tot)]);
+      if (dis.length < 3 || ans === '1/1') continue;
+      return {
+        text: `A group has ${bo} boys and ${gi} girls. Then ${z} more girls join the group. What fraction of the group are girls now? (Answer in simplest form.)`,
+        ans, distract: dis,
+        explain: `Girls now: ${gi} + ${z} = ${gi + z}. Everyone: ${bo} + ${gi} + ${z} = ${tot}. Fraction = ${gi + z}/${tot}${ans !== (gi + z) + '/' + tot ? ' = ' + ans : ''}.`,
+      };
+    }
+    throw new Error('12f');
+  }, { fillOk: false });
+  add('12g', 12, (r, lv) => {
+    const sets = [[3, 2, 10], [4, 2, 5], [3, 4, 12], [2, 5, 10], [3, 6, 9], [4, 8, 16], [2, 3, 12]];
+    const [x, y, z] = r.pick(sets), L = lcm(lcm(x, y), z), rest = L - L / x - L / y - L / z;
+    chk(rest > 0, '12g');
+    const k = r.int(2, 6 + lv * 4), N = L * k, W = rest * k, ds = [x, y, z], pick = r.pick(ds), ans = N / pick;
+    const names = { red: x, blue: y, green: z };
+    const asked = r.pick(Object.keys(names)), a2 = N / names[asked];
+    return {
+      text: `A bag holds some marbles. 1/${x} of them are red, 1/${y} are blue, 1/${z} are green and the other ${W} marbles are white. How many ${asked} marbles are there?`,
+      ans: a2, distract: D(a2, [N, W, a2 * 2]),
+      explain: `Red + blue + green = 1/${x} + 1/${y} + 1/${z} = ${L / x + L / y + L / z}/${L} of the bag, so the white marbles are ${rest}/${L}. ${W} white marbles ÷ ${rest} × ${L} = ${N} marbles in all. ${asked[0].toUpperCase() + asked.slice(1)}: ${N} ÷ ${names[asked]} = ${a2}.`,
+    };
+  });
+  add('12h', 12, (r, lv) => {
+    const [p, q] = r.pick([[1, 3], [1, 2], [1, 4], [2, 5], [1, 5]]), k = r.pick(lv >= 2 ? [3, 3, 4] : [2, 3]);
+    const left = Math.pow(q - p, k), whole = Math.pow(q, k), ans = frac(whole - left, whole);
+    const dis = dstr(ans, [frac(left, whole), frac(k * p, q), frac(p, q), frac(whole - left - 1, whole), frac(whole - 1, whole)]);
+    const ords = ['first', 'second', 'third', 'fourth'], dogs = r.shuffle(['Ann', 'Ben', 'Cara', 'Dan']).slice(0, k);
+    return {
+      text: `${k} children find a plate of cakes one after another. The ${ords[0]} child eats ${p}/${q} of all the cakes, then each next child eats ${p}/${q} of the cakes that are left. What fraction of all the cakes have the children eaten altogether? (Answer in simplest form.)`,
+      ans, distract: dis,
+      explain: `After each child, ${q - p}/${q} of the cakes remain. After ${k} children the remaining fraction is (${q - p}/${q})^${k} = ${frac(left, whole)}. So they ate 1 − ${frac(left, whole)} = ${ans}.`,
+    };
+  }, { fillOk: false });
+  add('12i', 12, (r, lv) => {
+    const [a, b] = r.pick([[2, 5], [3, 4], [1, 2], [2, 3], [3, 5], [3, 10]]), M = b * r.int(40, 120 + lv * 100), d = r.int(10, Math.min(90, (M * a) / b - 5)), B = (M * a) / b - d;
+    chk(Number.isInteger(B) && B > 0, '12i');
+    return {
+      text: `Tom has ${M} baht. Sam has ${d} baht less than ${a}/${b} of Tom's money. How many baht does Sam have?`,
+      ans: B, distract: D(B, [(M * a) / b, (M * a) / b + d, M - d]),
+      explain: `${a}/${b} of ${M} = ${M} ÷ ${b} × ${a} = ${(M * a) / b}. Sam has ${(M * a) / b} − ${d} = ${B} baht.`,
+    };
+  });
+  add('12j', 12, (r, lv) => {
+    for (let t = 0; t < 200; t++) {
+      const b = r.int(3, 9 + lv * 3), d = r.int(3, 9 + lv * 3), a = r.int(1, b - 1), c = r.int(1, d - 1);
+      if (b === d) continue;
+      const n = a * d + c * b, m = b * d, ans = frac(n, m);
+      const dis = dstr(ans, [frac(a + c, b + d), frac(a * c, m), frac(Math.abs(a * d - c * b) || 1, m), frac(n + 1, m), frac(n, m + b)]);
+      if (dis.length < 3 || n >= m * 2) continue;
+      return {
+        text: `Work out ${a}/${b} + ${c}/${d}. (Answer in simplest form.)`,
+        ans, distract: dis,
+        explain: `Use the common denominator ${m}: ${a}/${b} = ${a * d}/${m} and ${c}/${d} = ${c * b}/${m}. Sum = ${n}/${m}${ans !== n + '/' + m ? ' = ' + ans : ''}. Never add the denominators.`,
+      };
+    }
+    throw new Error('12j');
+  }, { fillOk: false });
 
   /* ---------- exports ---------- */
   ITMC.gensFor = (topic) => G.filter((x) => x.topic === topic);
