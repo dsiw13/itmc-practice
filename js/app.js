@@ -172,6 +172,7 @@
     let run = S.runs[id];
     if (run && exam.fresh && !run.qs && !Object.keys(run.answers || {}).length) { delete S.runs[id]; save(); run = null; }
     if (!run) return examIntro(exam);
+    if (store.enabled() && run.start && Date.now() - run.start < 6 * 3600 * 1000) store.runStart(exam.id, run.testId || ''); // (re)register an unfinished test as in-progress, e.g. one started before tracking existed
     examRun(exam, run);
   }
 
