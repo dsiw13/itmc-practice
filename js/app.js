@@ -497,13 +497,18 @@
     let runs = [], runsErr = '';
     if (store.enabled()) { try { runs = await store.runs(); } catch (e) { runsErr = e.message || 'error'; } }
     else runs = Object.entries(S.runs || {}).map(([exam_id, r]) => ({ exam_id, test_id: r.testId || '', username: r.name || S.studentName || 'me', started_at: r.start }));
+    let admins = new Set(['admin']);
+    if (store.enabled()) { try { (await store.accounts.list()).filter((x) => x.is_admin).forEach((x) => admins.add(x.username)); } catch (e) { /* keep default */ } }
+    const isAdm = (n) => admins.has(String(n || '').toLowerCase());
+    const atts = S.attempts.filter((x) => !isAdm(x.name));
+    runs = runs.filter((r) => !isAdm(r.username));
     const runKey = (r) => { const ex = ITMC.getExam(r.exam_id); return r.exam_id + (ex && ex.fresh ? ':' + r.test_id : ''); };
     const groups = new Map();
     const grp = (k) => { if (!groups.has(k)) groups.set(k, { list: [], runs: [] }); return groups.get(k); };
-    S.attempts.forEach((a) => grp(testKey(a)).list.push(a));
+    atts.forEach((a) => grp(testKey(a)).list.push(a));
     runs.forEach((r) => { if (ITMC.getExam(r.exam_id)) grp(runKey(r)).runs.push(r); });
     if (arg) { const g = groups.get(decodeURIComponent(arg)) || { list: [], runs: [] }; return performanceDetail(decodeURIComponent(arg), g.list, g.runs); }
-    const users = Array.from(new Set([...S.attempts.map((a) => a.name || '—'), ...runs.map((r) => r.username)])).sort((x, y) => x.localeCompare(y));
+    const users = Array.from(new Set([...atts.map((a) => a.name || '—'), ...runs.map((r) => r.username)])).sort((x, y) => x.localeCompare(y));
     const rows = Array.from(groups.entries()).map(([k, g]) => {
       const ex = ITMC.getExam((g.list[0] || g.runs[0]).examId || (g.list[0] || g.runs[0]).exam_id);
       const times = [...g.list.map((a) => a.ts), ...g.runs.map((r) => Number(r.started_at))];
