@@ -409,3 +409,57 @@ grant execute on function
   public.note_list(text, text, text, text), public.note_save(text, text, text, text, numeric, text), public.note_delete(text, text, text)
   to anon;
 notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- Chess "Lessons" upgrade: a lesson = name + description + (optional) video + images + files
+-- Run after the Chess block above (safe to re-run).
+-- =====================================================================
+alter table public.videos add column if not exists attach jsonb not null default '[]'::jsonb;
+alter table public.videos drop constraint if exists videos_kind_check;
+alter table public.videos add constraint videos_kind_check check (kind in ('file', 'link', 'none'));
+update storage.buckets set allowed_mime_types = null where id = 'videos';
+
+create or replace function public.lesson_save(p_token text, p_space text, p_id text, p_title text, p_desc text, p_kind text, p_path text, p_url text, p_size bigint, p_attach jsonb) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts; i text := nullif(p_id, ''); x jsonb; att jsonb := coalesce(p_attach, '[]'::jsonb);
+begin
+  a := public._sess(p_token);
+  if not a.is_admin or not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  if coalesce(trim(p_title), '') = '' then raise exception 'title required'; end if;
+  if jsonb_typeof(att) <> 'array' or jsonb_array_length(att) > 40 then raise exception 'bad attachments'; end if;
+  if p_kind = 'file' then
+    if not exists (select 1 from storage.objects where bucket_id = 'videos' and name = p_path) then raise exception 'video file not uploaded'; end if;
+  elsif p_kind = 'link' then
+    if p_url !~ '^https://' then raise exception 'link must start with https://'; end if;
+  elsif p_kind <> 'none' then raise exception 'bad kind'; end if;
+  for x in select * from jsonb_array_elements(att) loop
+    if (x->>'k') not in ('image', 'file') or not exists (select 1 from storage.objects where bucket_id = 'videos' and name = x->>'path') then raise exception 'attachment not uploaded'; end if;
+  end loop;
+  if i is null then
+    i := 'v' || (extract(epoch from clock_timestamp()) * 1000)::bigint::text || substr(md5(random()::text), 1, 4);
+    insert into public.videos(id, space, title, descr, kind, path, url, size, created_by, created_at, attach)
+    values (i, p_space, left(trim(p_title), 120), left(coalesce(p_desc, ''), 1000), p_kind, case when p_kind = 'file' then p_path else '' end,
+            case when p_kind = 'link' then p_url else '' end, case when p_kind = 'file' then coalesce(p_size, 0) else 0 end, a.username, (extract(epoch from now()) * 1000)::bigint, att);
+  else
+    update public.videos set title = left(trim(p_title), 120), descr = left(coalesce(p_desc, ''), 1000), kind = p_kind,
+      path = case when p_kind = 'file' then p_path else '' end, url = case when p_kind = 'link' then p_url else '' end,
+      size = case when p_kind = 'file' then coalesce(p_size, 0) else 0 end, attach = att
+     where id = i and space = p_space;
+    if not found then raise exception 'lesson not found'; end if;
+  end if;
+  return i;
+end $$;
+
+create or replace function public.vid_list(p_token text, p_space text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts;
+begin
+  a := public._sess(p_token);
+  if not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'title', title, 'descr', descr, 'kind', kind, 'path', path, 'url', url, 'size', size, 'attach', attach, 'created_at', created_at) order by created_at desc)
+    from public.videos where space = p_space), '[]'::jsonb);
+end $$;
+
+grant execute on function public.lesson_save(text, text, text, text, text, text, text, text, bigint, jsonb) to anon;
+notify pgrst, 'reload schema';

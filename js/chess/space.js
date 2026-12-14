@@ -14,61 +14,99 @@
   }));
   const err = (e) => (e && e.message ? e.message : String(e));
 
-  /* ---------------- library ---------------- */
+  const attOf = (v) => (Array.isArray(v.attach) ? v.attach : []);
+  const hasVideo = (v) => v.kind === 'file' || v.kind === 'link';
+
+  /* ---------------- lesson list ---------------- */
   async function library(c) {
     const { $app, esc } = c, S = ITMC.store;
     if (!S.enabled()) { $app.innerHTML = '<p class="card">The Chess space needs the shared database. Sign in first.</p>'; return; }
-    $app.innerHTML = '<p class="card">Loading videos…</p>';
+    $app.innerHTML = '<p class="card">Loading lessons…</p>';
     let list = [], failed = '';
     try { list = await S.call('vid_list'); } catch (e) { failed = err(e); }
     const admin = isAdmin();
-    $app.innerHTML = `<h1>♟️ Chess videos</h1><p class="muted">Watch a lesson, pause when you want, and write your own notes next to the video. Notes are private to you${admin ? ' (as admin you can also read every student\'s notes)' : ''}.</p>
-      ${failed ? `<p class="card err">Could not load the videos: ${esc(failed)}. If this is new, the admin must run the latest supabase-setup.sql in Supabase.</p>` : ''}
-      ${admin ? `<section class="card" id="up"><h2>Add a video <span class="tag new">Admin</span></h2>
-        <div class="row"><label class="fld">Title <input id="vt" type="text" maxlength="120" placeholder="e.g. Opening principles – lesson 1"></label></div>
-        <label class="fld">Description (optional) <textarea id="vd" rows="2" maxlength="1000"></textarea></label>
-        <div class="vid-up"><div><b>Upload a file</b><label class="drop" id="vdrop"><input type="file" id="vf" accept="video/*" hidden><span>📁 Click or drop a video (mp4, webm, mov)</span><small id="vfn" class="muted"></small></label>
-          <div class="muted small">The free Supabase plan accepts files up to 50 MB. For longer lessons compress the video or add a YouTube link instead.</div></div>
-          <div><b>…or add a link</b><label class="fld">https:// video link <input id="vu" type="url" placeholder="https://www.youtube.com/watch?v=…  or a direct .mp4 link"></label></div></div>
-        <p><button class="btn primary" id="vgo">Add video</button> <span id="vst" class="muted"></span></p>
-        <div class="vprog" id="vpg" hidden><i></i></div></section>` : ''}
-      ${list.length ? `<div class="grid">${list.map((v) => `<div class="card exam vcard"><h3>${esc(v.title)} <span class="tag old">${v.kind === 'link' ? (ytId(v.url) ? 'YouTube' : 'link') : 'video'}</span></h3>
-        ${v.descr ? `<p class="muted">${esc(v.descr)}</p>` : ''}<p class="muted small">Added ${new Date(Number(v.created_at)).toLocaleDateString('en-GB')}${v.size ? ' · ' + size(Number(v.size)) : ''}</p>
-        <a class="btn primary" href="#/chess/watch/${esc(v.id)}">▶ Watch &amp; take notes</a>${admin ? ` <button class="btn" data-del="${esc(v.id)}">Delete</button>` : ''}</div>`).join('')}</div>` : (failed ? '' : '<p class="card">No videos yet.' + (admin ? ' Add the first lesson above.' : ' Please check back later.') + '</p>')}`;
-    if (!admin) return;
-    const q = (s) => $app.querySelector(s);
-    let file = null;
-    const take = (f) => { if (!f) return; file = f; q('#vfn').textContent = f.name + ' · ' + size(f.size); if (!q('#vt').value) q('#vt').value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '); };
-    q('#vf').addEventListener('change', () => take(q('#vf').files[0]));
-    const dz = q('#vdrop');
-    ['dragover', 'dragenter'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('over'); }));
-    ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('over'); }));
-    dz.addEventListener('drop', (e) => take(e.dataTransfer.files[0]));
-    q('#vgo').addEventListener('click', async () => {
-      const title = q('#vt').value.trim(), desc = q('#vd').value.trim(), url = q('#vu').value.trim(), st = q('#vst'), pg = q('#vpg');
-      if (!title) { st.textContent = 'Enter a title.'; return; }
-      if (!file && !url) { st.textContent = 'Choose a video file or paste a link.'; return; }
-      q('#vgo').disabled = true; st.textContent = '';
-      try {
-        if (file) {
-          const ext = (file.name.split('.').pop() || 'mp4').toLowerCase();
-          st.textContent = 'Preparing upload…';
-          const path = await S.call('vid_ticket', { p_ext: ext });
-          pg.hidden = false; st.textContent = 'Uploading…';
-          await S.upload(path, file, (p) => { pg.firstElementChild.style.width = Math.round(p * 100) + '%'; st.textContent = 'Uploading… ' + Math.round(p * 100) + '%'; });
-          st.textContent = 'Saving…';
-          await S.call('vid_add', { p_title: title, p_desc: desc, p_kind: 'file', p_path: path, p_url: '', p_size: file.size });
-        } else {
-          await S.call('vid_add', { p_title: title, p_desc: desc, p_kind: 'link', p_path: '', p_url: url, p_size: 0 });
-        }
-        library(c);
-      } catch (e) { st.textContent = '❌ ' + err(e) + (/exceeded|too large|413|size/i.test(err(e)) ? ' – the file is too big for the plan; compress it or use a link.' : ''); pg.hidden = true; q('#vgo').disabled = false; }
-    });
-    $app.onclick = async (e) => {
-      const d = e.target.closest('[data-del]'); if (!d) return;
-      if (!confirm('Delete this video and everyone\'s notes on it?')) return;
-      try { await S.call('vid_delete', { p_id: d.dataset.del }); library(c); } catch (x) { alert(err(x)); }
+    $app.innerHTML = `<div class="row"><h1>♟️ Chess lessons</h1>${admin ? '<a class="btn primary" href="#/chess/edit/new">＋ Add new lesson</a>' : ''}</div>
+      <p class="muted">Open a lesson to watch the video, look at the pictures, download the files and write your own notes next to the video. Notes are private to you${admin ? ' (as admin you can also read every student\'s notes)' : ''}.</p>
+      ${failed ? `<p class="card err">Could not load the lessons: ${esc(failed)}. If this is new, the admin must run the latest supabase-setup.sql in Supabase.</p>` : ''}
+      ${list.length ? `<div class="grid">${list.map((v) => { const at = attOf(v), im = at.filter((x) => x.k === 'image'), fl = at.filter((x) => x.k === 'file'); return `<div class="card exam vcard">
+        ${im.length ? `<img class="vthumb" loading="lazy" src="${esc(S.publicUrl(im[0].path))}" alt="">` : ''}
+        <h3>${esc(v.title)}</h3>${v.descr ? `<p class="muted">${esc(v.descr)}</p>` : ''}
+        <p class="small">${hasVideo(v) ? `<span class="tag old">${v.kind === 'link' && ytId(v.url) ? 'YouTube' : '🎬 video'}</span> ` : ''}${im.length ? `<span class="tag old">🖼 ${im.length} image${im.length > 1 ? 's' : ''}</span> ` : ''}${fl.length ? `<span class="tag old">📎 ${fl.length} file${fl.length > 1 ? 's' : ''}</span>` : ''} <span class="muted">Added ${new Date(Number(v.created_at)).toLocaleDateString('en-GB')}</span></p>
+        <a class="btn primary" href="#/chess/watch/${esc(v.id)}">▶ Open lesson</a>${admin ? ` <a class="btn" href="#/chess/edit/${esc(v.id)}">Edit</a>` : ''}</div>`; }).join('')}</div>` : (failed ? '' : '<p class="card">No lessons yet.' + (admin ? ' Click <b>Add new lesson</b> to create the first one.' : ' Please check back later.') + '</p>')}`;
+  }
+
+  /* ---------------- add / edit a lesson (admin) ---------------- */
+  async function edit(c, id) {
+    const { $app, esc } = c, S = ITMC.store;
+    if (!isAdmin()) { $app.innerHTML = '<p class="card">Admins only.</p>'; return; }
+    $app.innerHTML = '<p class="card">Loading…</p>';
+    let cur = null;
+    if (id !== 'new') { try { cur = (await S.call('vid_list')).find((x) => x.id === id); } catch (e) { $app.innerHTML = `<p class="card err">${esc(err(e))}</p>`; return; } if (!cur) { location.hash = '#/chess'; return; } }
+    // working state: existing items keep their stored path; new ones carry a File until Save uploads them
+    const st = {
+      title: cur ? cur.title : '', desc: cur ? cur.descr : '',
+      video: cur && hasVideo(cur) ? { kind: cur.kind, path: cur.path, url: cur.url, size: Number(cur.size) || 0, name: cur.kind === 'file' ? cur.path.split('/').pop() : cur.url } : null,
+      items: cur ? attOf(cur).map((x) => Object.assign({}, x)) : [],
     };
+    const blobs = [];
+    const draw = () => {
+      const imgs = st.items.filter((x) => x.k === 'image'), files = st.items.filter((x) => x.k === 'file');
+      $app.innerHTML = `<p class="crumb"><a href="#/chess">← All lessons</a></p><h1>${cur ? 'Edit lesson' : 'New lesson'}</h1>
+        <section class="card"><label class="fld">Lesson name <input id="lt" type="text" maxlength="120" value="${esc(st.title)}" placeholder="e.g. Opening principles – lesson 1"></label>
+          <label class="fld">Description (optional) <textarea id="ld" rows="3" maxlength="1000">${esc(st.desc)}</textarea></label></section>
+        <section class="card"><h2>🎬 Video</h2>
+          ${st.video ? `<p><b>${esc(st.video.file ? st.video.file.name : st.video.name)}</b> <span class="muted small">${st.video.size ? size(st.video.size) : ''}${st.video.file ? ' · will upload on Save' : ''}</span> <button class="btn sm" id="vrm">Remove video</button></p>` : '<p class="muted">No video yet.</p>'}
+          <div class="vid-up"><div><b>${st.video ? 'Replace with a file' : 'Upload a video file'}</b><label class="drop" id="vdrop"><input type="file" id="vf" accept="video/*" hidden><span>📁 Click or drop a video (mp4, webm, mov)</span></label>
+            <div class="muted small">Free Supabase plan: up to 50 MB per file. For longer lessons use a link.</div></div>
+            <div><b>…or use a link</b><label class="fld">https:// video link <input id="vu" type="url" value="${st.video && st.video.kind === 'link' ? esc(st.video.url) : ''}" placeholder="https://www.youtube.com/watch?v=…  or direct .mp4"></label></div></div></section>
+        <section class="card"><h2>🖼 Images</h2>
+          <div class="thumbs">${imgs.map((x) => `<div class="thumb"><img src="${esc(x.file ? x.url : S.publicUrl(x.path))}" alt=""><span class="small">${esc(x.name)}</span><button class="btn sm" data-rm="${st.items.indexOf(x)}">Remove</button></div>`).join('') || '<p class="muted">No images yet.</p>'}</div>
+          <label class="drop small"><input type="file" id="fi" accept="image/*" multiple hidden><span>＋ Add images</span></label></section>
+        <section class="card"><h2>📎 Files</h2>
+          <ul class="flist">${files.map((x) => `<li>📄 <b>${esc(x.name)}</b> <span class="muted small">${size(x.size)}${x.file ? ' · will upload on Save' : ''}</span> <button class="btn sm" data-rm="${st.items.indexOf(x)}">Remove</button></li>`).join('') || '<li class="muted">No files yet.</li>'}</ul>
+          <label class="drop small"><input type="file" id="ff" multiple hidden><span>＋ Add files (pdf, docx, pptx, zip, pgn…)</span></label></section>
+        <p class="nbtns"><button class="btn primary big" id="lsave">💾 Save lesson</button><a class="btn big" href="#/chess">Cancel</a>${cur ? '<button class="btn big" id="ldel">Delete lesson</button>' : ''} <span id="lst" class="muted"></span></p>
+        <div class="vprog" id="lpg" hidden><i></i></div>`;
+      const q = (x) => $app.querySelector(x);
+      const keep = () => { st.title = q('#lt').value; st.desc = q('#ld').value; };
+      const bind = (labelSel, inputSel, fn) => { const lab = q(labelSel), inp = q(inputSel);
+        inp.addEventListener('change', () => { keep(); fn(Array.from(inp.files)); });
+        lab.addEventListener('click', (e) => { if (e.target !== inp) inp.click(); });
+        ['dragover', 'dragenter'].forEach((ev) => lab.addEventListener(ev, (e) => { e.preventDefault(); lab.classList.add('over'); }));
+        ['dragleave', 'drop'].forEach((ev) => lab.addEventListener(ev, (e) => { e.preventDefault(); lab.classList.remove('over'); }));
+        lab.addEventListener('drop', (e) => { keep(); fn(Array.from(e.dataTransfer.files)); }); };
+      bind('#vdrop', '#vf', (fs) => { if (fs[0]) { st.video = { kind: 'file', file: fs[0], size: fs[0].size, name: fs[0].name }; if (!st.title) st.title = fs[0].name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '); draw(); } });
+      const addFiles = (kind) => (fs) => { fs.forEach((f) => { const it = { k: kind, name: f.name, size: f.size, file: f }; if (kind === 'image') { it.url = URL.createObjectURL(f); blobs.push(it.url); } st.items.push(it); }); draw(); };
+      const li = q('#fi').closest('label'), lf = q('#ff').closest('label');
+      [[li, '#fi', 'image'], [lf, '#ff', 'file']].forEach(([lab, sel, kind]) => { const inp = q(sel); inp.addEventListener('change', () => { keep(); addFiles(kind)(Array.from(inp.files)); }); lab.addEventListener('click', (e) => { if (e.target !== inp) inp.click(); }); });
+      q('#vu').addEventListener('change', () => { keep(); const u = q('#vu').value.trim(); st.video = u ? { kind: 'link', url: u, size: 0, name: u } : null; draw(); });
+      const vr = q('#vrm'); if (vr) vr.addEventListener('click', () => { keep(); st.video = null; draw(); });
+      $app.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { keep(); st.items.splice(Number(b.dataset.rm), 1); draw(); }));
+      const del = q('#ldel'); if (del) del.addEventListener('click', async () => { if (!confirm('Delete this lesson and everyone\'s notes on it?')) return; try { await S.call('vid_delete', { p_id: id }); location.hash = '#/chess'; } catch (e) { alert(err(e)); } });
+      q('#lsave').addEventListener('click', async () => {
+        keep(); const status = q('#lst'), pg = q('#lpg'), btn = q('#lsave');
+        if (!st.title.trim()) { status.textContent = 'Enter the lesson name.'; q('#lt').focus(); return; }
+        const pend = [st.video && st.video.file ? st.video : null, ...st.items.filter((x) => x.file)].filter(Boolean);
+        const total = pend.reduce((s2, x) => s2 + (x.file.size || 1), 0) || 1; let done = 0;
+        btn.disabled = true; pg.hidden = !pend.length;
+        try {
+          for (const it of pend) {
+            const ext = (it.file.name.split('.').pop() || 'bin').toLowerCase();
+            status.textContent = 'Uploading ' + it.file.name + '…';
+            const path = await S.call('vid_ticket', { p_ext: ext });
+            await S.upload(path, it.file, (p) => { const pr = (done + p * (it.file.size || 1)) / total; pg.firstElementChild.style.width = Math.round(pr * 100) + '%'; });
+            done += it.file.size || 1; it.path = path; delete it.file;
+          }
+          status.textContent = 'Saving…';
+          const v = st.video;
+          await S.call('lesson_save', { p_id: id === 'new' ? '' : id, p_title: st.title.trim(), p_desc: st.desc.trim(), p_kind: v ? v.kind : 'none', p_path: v && v.kind === 'file' ? v.path : '', p_url: v && v.kind === 'link' ? v.url : '', p_size: v && v.kind === 'file' ? v.size : 0,
+            p_attach: st.items.map((x) => ({ k: x.k, path: x.path, name: x.name, size: x.size })) });
+          blobs.forEach((u) => URL.revokeObjectURL(u));
+          location.hash = '#/chess';
+        } catch (e) { status.textContent = '❌ ' + err(e) + (/exceeded|too large|413|size/i.test(err(e)) ? ' – the file is too big for the plan; compress it or use a link.' : ''); pg.hidden = true; btn.disabled = false; }
+      });
+    };
+    draw();
   }
 
   /* ---------------- watch + notes ---------------- */
@@ -78,25 +116,26 @@
     let v;
     try { v = (await S.call('vid_list')).find((x) => x.id === id); } catch (e) { $app.innerHTML = `<p class="card err">${esc(err(e))}</p>`; return; }
     if (!v) { location.hash = '#/chess'; return; }
-    const yid = v.kind === 'link' ? ytId(v.url) : '';
+    const yid = v.kind === 'link' ? ytId(v.url) : '', vid = hasVideo(v), atts = attOf(v);
     const src = v.kind === 'file' ? S.publicUrl(v.path) : v.url;
     const posKey = 'chess.pos.' + meName() + '.' + id;
     let viewing = '', notes = [], editing = null;
     let player = null; // { time(), seek(t), pause(), rate(r) }
     $app.innerHTML = `<p class="crumb"><a href="#/chess">← All videos</a></p><h1>${esc(v.title)}</h1>${v.descr ? `<p class="muted">${esc(v.descr)}</p>` : ''}
-      <div class="watch"><div class="watch-v"><div class="vbox">${yid ? '<div id="ytp"></div>' : `<video id="vid" controls playsinline preload="metadata" src="${esc(src)}"></video>`}</div>
+      ${atts.length ? `<section class="card lres">${atts.filter((x) => x.k === 'image').length ? `<div class="thumbs gal">${atts.filter((x) => x.k === 'image').map((x) => `<a href="${esc(S.publicUrl(x.path))}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(S.publicUrl(x.path))}" alt="${esc(x.name)}"></a>`).join('')}</div>` : ''}${atts.filter((x) => x.k === 'file').length ? `<ul class="flist">${atts.filter((x) => x.k === 'file').map((x) => `<li>📄 <a href="${esc(S.publicUrl(x.path))}" download="${esc(x.name)}" target="_blank" rel="noopener"><b>${esc(x.name)}</b></a> <span class="muted small">${size(Number(x.size) || 0)}</span></li>`).join('')}</ul>` : ''}</section>` : ''}
+      <div class="watch${vid ? '' : ' novid'}">${vid ? `<div class="watch-v"><div class="vbox">${yid ? '<div id="ytp"></div>' : `<video id="vid" controls playsinline preload="metadata" src="${esc(src)}"></video>`}</div>
         <div class="vtools"><span class="muted small">Speed</span>${[0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => `<button class="btn sm" data-rate="${r}">${r}×</button>`).join('')}<span class="muted small" id="vnow"></span></div>
-        ${v.kind === 'link' && !yid ? `<p class="muted small">If the video does not play, <a href="${esc(src)}" target="_blank" rel="noopener">open the link</a>.</p>` : ''}</div>
+        ${v.kind === 'link' && !yid ? `<p class="muted small">If the video does not play, <a href="${esc(src)}" target="_blank" rel="noopener">open the link</a>.</p>` : ''}</div>` : ''}
         <aside class="watch-n"><h2>📝 My notes</h2>
           ${admin ? '<label class="inline small">Show notes of <select id="nu" class="sel"><option value="">me</option></select></label>' : ''}
           <div id="nform"><textarea id="nb" rows="3" maxlength="2000" placeholder="Write a note…"></textarea>
-            <div class="nbtns"><button class="btn primary" id="nadd">＋ Add note at <span id="nt">0:00</span></button><button class="btn" id="ngen">Add general note</button></div>
-            <label class="inline small"><input type="checkbox" id="npause"> Pause the video while I type</label></div>
+            <div class="nbtns"><button class="btn primary" id="nadd" ${vid ? '' : 'hidden'}>＋ Add note at <span id="nt">0:00</span></button><button class="btn" id="ngen">Add general note</button></div>
+            ${vid ? '<label class="inline small"><input type="checkbox" id="npause"> Pause the video while I type</label>' : ''}</div>
           <div id="nlist" class="nlist"></div></aside></div>`;
     const q = (s) => $app.querySelector(s);
     const cur = () => (player ? player.time() : 0);
     /* player adapters */
-    if (yid) {
+    if (!vid) { player = null; } else if (yid) {
       await loadYT();
       await new Promise((res) => { const p = new g.YT.Player('ytp', { videoId: yid, width: '100%', height: '100%', playerVars: { rel: 0, playsinline: 1 }, events: { onReady: () => { player = { time: () => p.getCurrentTime(), seek: (t) => { p.seekTo(t, true); p.playVideo(); }, pause: () => p.pauseVideo(), rate: (r) => p.setPlaybackRate(r) }; res(); } } }); });
     } else {
@@ -107,13 +146,14 @@
     }
     const tick = setInterval(() => {
       if (!document.body.contains($app.querySelector('.watch'))) { clearInterval(tick); return; }
+      if (!vid) return;
       const t = cur(); q('#nt').textContent = mmss(t); q('#vnow').textContent = 'Now ' + mmss(t);
       if (Math.floor(t) % 5 === 0) localStorage.setItem(posKey, String(Math.floor(t)));
       let act = null; notes.forEach((n) => { if (n.t !== null && Number(n.t) <= t + 0.3) act = n.id; });
       $app.querySelectorAll('.note').forEach((el) => el.classList.toggle('now', el.dataset.id === act));
     }, 500);
     $app.querySelectorAll('[data-rate]').forEach((b) => b.addEventListener('click', () => { player && player.rate(Number(b.dataset.rate)); $app.querySelectorAll('[data-rate]').forEach((x) => x.classList.toggle('primary', x === b)); }));
-    q('#nb').addEventListener('focus', () => { if (q('#npause').checked && player) player.pause(); });
+    q('#nb').addEventListener('focus', () => { const p = q('#npause'); if (p && p.checked && player) player.pause(); });
 
     const draw = () => {
       const own = !viewing || viewing === meName();
@@ -152,6 +192,7 @@
 
   ITMC.chessSpace = {
     async render(c, page, arg) {
+      if (page === 'edit' && arg) return edit(c, arg);
       if (page === 'watch' && arg) return watch(c, arg);
       return library(c);
     },
