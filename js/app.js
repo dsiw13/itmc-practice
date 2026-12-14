@@ -497,7 +497,7 @@
     let runs = [], runsErr = '';
     if (store.enabled()) { try { runs = await store.runs(); } catch (e) { runsErr = e.message || 'error'; } }
     else runs = Object.entries(S.runs || {}).map(([exam_id, r]) => ({ exam_id, test_id: r.testId || '', username: r.name || S.studentName || 'me', started_at: r.start }));
-    let admins = new Set(['admin']);
+    let admins = new Set(['admin', 'qa test']); // hidden from Performance: admin accounts and the QA test row
     if (store.enabled()) { try { (await store.accounts.list()).filter((x) => x.is_admin).forEach((x) => admins.add(x.username)); } catch (e) { /* keep default */ } }
     const isAdm = (n) => admins.has(String(n || '').toLowerCase());
     const atts = S.attempts.filter((x) => !isAdm(x.name));
