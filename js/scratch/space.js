@@ -2,7 +2,7 @@
    Heavy data/engine files are loaded lazily the first time the space is opened. */
 (function (g) {
   const ITMC = (g.ITMC = g.ITMC || {});
-  const V = '2';
+  const V = '3';
   const loaded = {};
   const loadScript = (src) => loaded[src] || (loaded[src] = new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = src + '?v=' + V; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s);
@@ -87,11 +87,11 @@
         <p>${esc(b.how || '')}</p>${b.example ? `<p class="small"><b>Example:</b> ${esc(b.example)}</p>` : ''}${b.tips ? `<p class="small">💡 ${esc(b.tips)}</p>` : ''}
         <p class="small muted">${esc(k.name)} · ${(b.types || []).map((t) => `<a href="#" data-type="${t}">${esc(type(t).name)}</a>`).join(', ')} · <code>${esc(b.op || b.id)}</code></p></div>`; }).join('') || '<p class="muted">No blocks match.</p>';
     };
-    $app.addEventListener('click', (e) => {
+    $app.onclick = (e) => {
       const t = e.target.closest('[data-type]'), k = e.target.closest('[data-cat]');
       if (t) { e.preventDefault(); st.type = st.type === t.dataset.type ? '' : t.dataset.type; draw(); $app.querySelector('#bq').scrollIntoView({ behavior: 'smooth' }); }
       if (k) { e.preventDefault(); st.cat = k.dataset.cat; draw(); }
-    });
+    };
     $app.querySelector('#bq').addEventListener('input', (e) => { st.q = e.target.value; draw(); });
     $app.querySelector('#bg4').addEventListener('change', (e) => { st.g4 = e.target.checked; draw(); });
     draw();
@@ -185,14 +185,39 @@
     save();
   }
 
+  let hFilter = null;
   async function history(c) {
-    const { $app, esc, fmt, S, store, syncRemote } = c;
+    const { $app, esc, fmt, S, store, syncRemote, same } = c;
     if (store.enabled()) { $app.innerHTML = '<p class="card">Loading…</p>'; await syncRemote(); }
     const Q = SC().QUESTIONS || [];
     const admin = !store.enabled() || ITMC.auth.isAdmin();
-    const list = S.attempts.slice().sort((a, b) => b.ts - a.ts);
-    $app.innerHTML = `<h1>My submissions</h1><p class="muted">${admin && store.enabled() ? 'All students in this space.' : 'Your submissions.'} ${list.length} result${list.length === 1 ? '' : 's'}.</p>
-      ${list.length ? `<section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Date</th><th>Student</th><th>Question</th><th>Score</th><th>Test cases</th></tr></thead><tbody>${list.map((a) => { const q = Q.find((x) => x.id === a.examId), cs = (a.answers && a.answers.cases) || [], tot = (a.answers && a.answers.total) || (q && q.points) || '?'; return `<tr><td>${new Date(a.ts).toLocaleString('en-GB')}</td><td>${esc(a.name || '—')}</td><td>${q ? `<a href="#/scratch/contest/${q.id}">${esc(q.title)}</a>` : esc(a.examId)}</td><td><b>${fmt(a.score)}</b> / ${tot}</td><td class="small">${cs.length ? cs.filter((x) => x.pass).length + ' / ' + cs.length + ' passed' : '—'}</td></tr>`; }).join('')}</tbody></table></div></section>` : '<p class="card">No submissions yet. <a href="#/scratch/contest">Try a contest question</a>.</p>'}`;
+    const me = ITMC.auth.session();
+    if (hFilter === null || !admin) hFilter = admin || !me ? '' : me.username;
+    const all = S.attempts.filter((a) => Q.some((x) => x.id === a.examId));
+    const names = Array.from(new Map(all.filter((a) => a.name).map((a) => [store.key(a.name), a.name])).values()).sort((x, y) => x.localeCompare(y));
+    const list = all.filter((a) => !hFilter || same(a.name, hFilter)).sort((a, b) => b.ts - a.ts);
+    const summary = admin && !hFilter ? names.map((n) => {
+      const mine = all.filter((a) => same(a.name, n)), qs = new Set(mine.map((a) => a.examId));
+      const best = [...qs].reduce((t, id) => t + Math.max(...mine.filter((a) => a.examId === id).map((a) => a.score)), 0);
+      return { n, runs: mine.length, qs: qs.size, best, last: Math.max(...mine.map((a) => a.ts)) };
+    }) : [];
+    $app.innerHTML = `<h1>${admin ? 'All submissions' : 'My submissions'}</h1>
+      <div class="row"><p class="muted">${admin && store.enabled() ? 'All students in this space.' : 'Your submissions.'} ${list.length} result${list.length === 1 ? '' : 's'}.</p>
+        ${admin ? `<label class="inline">Student <select id="hf" class="sel"><option value="">All students</option>${names.map((n) => `<option value="${esc(n)}" ${hFilter && same(n, hFilter) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}</div>
+      ${summary.length ? `<section class="card"><h2>Students</h2><div class="tbl-wrap"><table class="rules"><thead><tr><th>Student</th><th>Submissions</th><th>Questions tried</th><th>Sum of best scores</th><th>Last active</th><th></th></tr></thead><tbody>${summary.sort((x, y) => y.best - x.best).map((r) => `<tr><td><b>${esc(r.n)}</b></td><td>${r.runs}</td><td>${r.qs} / ${Q.length}</td><td>${fmt(r.best)}</td><td>${new Date(r.last).toLocaleString('en-GB')}</td><td><a class="btn" href="#" data-stu="${esc(r.n)}">View</a></td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${list.length ? `<section class="card"><div class="tbl-wrap"><table class="rules"><thead><tr><th>Date</th><th>Student</th><th>Question</th><th>Score</th><th>Test cases</th><th></th></tr></thead><tbody>${list.map((a) => { const q = Q.find((x) => x.id === a.examId), cs = (a.answers && a.answers.cases) || [], tot = (a.answers && a.answers.total) || (q && q.points) || '?'; return `<tr data-id="${esc(a.id)}"><td>${new Date(a.ts).toLocaleString('en-GB')}</td><td>${esc(a.name || '—')}</td><td>${q ? `<a href="#/scratch/contest/${q.id}">${esc(q.title)}</a>` : esc(a.examId)}</td><td><b>${fmt(a.score)}</b> / ${tot}</td><td class="small">${cs.length ? cs.filter((x) => x.pass).length + ' / ' + cs.length + ' passed' : '—'}</td><td><a class="btn" href="#" data-det="${esc(a.id)}">Details</a></td></tr><tr class="det" data-for="${esc(a.id)}" hidden><td colspan="6"></td></tr>`; }).join('')}</tbody></table></div></section>` : '<p class="card">No submissions yet. <a href="#/scratch/contest">Try a contest question</a>.</p>'}`;
+    const sel = $app.querySelector('#hf');
+    if (sel) sel.addEventListener('change', () => { hFilter = sel.value; history(c); });
+    $app.onclick = async (e) => {
+      const st = e.target.closest('[data-stu]'); if (st) { e.preventDefault(); hFilter = st.dataset.stu; history(c); return; }
+      const d = e.target.closest('[data-det]'); if (!d) return; e.preventDefault();
+      const row = $app.querySelector(`tr.det[data-for="${CSS.escape(d.dataset.det)}"]`), cell = row.firstElementChild;
+      row.hidden = !row.hidden; if (row.hidden || row.dataset.done) return; row.dataset.done = 1; cell.textContent = 'Loading…';
+      let a = S.attempts.find((x) => x.id === d.dataset.det);
+      if (!(a.answers && a.answers.cases) && store.enabled()) { try { a = (await store.get(a.id)) || a; } catch (err) { /* keep summary */ } }
+      const cs = (a.answers && a.answers.cases) || [];
+      cell.innerHTML = cs.length ? `<p class="small">File: <b>${esc((a.answers && a.answers.file) || '—')}</b></p><ul class="small">${cs.map((x) => `<li>${x.pass ? '✅' : '❌'} ${esc(x.name)} – ${fmt(x.pass ? x.points : 0)} / ${x.points}</li>`).join('')}</ul>` : '<span class="muted small">No test-case details stored.</span>';
+    };
   }
 
   function resources(c) {
