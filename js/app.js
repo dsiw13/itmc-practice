@@ -142,7 +142,7 @@
       const left = run && run.timed ? ITMC.EXAM_MINUTES * 60 - (Date.now() - run.start) / 1000 : null;
       return `<div class="card exam ${real ? 'real' : 'gen'}"><h3>${esc(e.title)} ${real ? '<span class="tag new">NEW · real paper</span>' : '<span class="tag old">Generated</span>'}</h3><p class="muted">${esc(e.desc)}</p>
           ${best !== null ? `<p>Best score: <b>${fmt(best)}</b>/175 · attempts: ${at.length}</p>` : ''}
-          <a class="btn primary" href="#/itmc/exam/${e.id}">${run ? `Resume${left !== null ? ` (${mmss(left)} left)` : ''}` : 'Start'}</a>
+          <a class="btn primary" href="#/itmc/exam/${e.id}">${run ? `Resume${left !== null ? ` (${mmss(left)} left)` : ''}` : 'Start'}</a>${e.fresh ? '' : ` <a class="btn" href="#/itmc/preview/${e.id}">Preview</a>`}
           ${at.length ? `<details><summary>History</summary><ul class="hist">${at.slice().reverse().map((a) => `<li>${new Date(a.ts).toLocaleString('en-GB')} · ${esc(a.name || '—')} · <b>${fmt(a.score)}</b> points · <a href="#/itmc/review/${a.id}">review</a></li>`).join('')}</ul></details>` : ''}</div>`;
     };
     const fmtD = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -472,6 +472,22 @@
         ${ITMC.auth.isAdmin() || !store.enabled() ? '' : ITMC.SPACES.filter((sp) => ITMC.auth.canAccess(sp.id)).length ? '' : '<p class="card">Your account has no spaces yet. Ask an admin to give you access.</p>'}
         <div class="card topic space soon"><div class="ti">➕</div><div><b>More spaces coming</b><div class="muted">New practice types will appear here.</div></div></div></div>`;
   }
+  /* Read-only look at the questions of a fixed paper (no timer, nothing saved) */
+  function pagePreview(id) {
+    const exam = ITMC.getExam(id);
+    if (!exam || exam.fresh) return (location.hash = '#/itmc/exams');
+    const qs = ITMC.questionsOf(exam);
+    $app.innerHTML = `<p class="crumb"><a href="#/itmc/exams">← Mock exams</a></p><div class="row"><h1>${esc(exam.title)} · preview</h1><a class="btn primary" href="#/itmc/exam/${exam.id}">▶ Take this test</a></div>
+      <p class="muted">${qs.length} questions. Nothing is timed or saved here. Use <b>Check answer</b> on a question to see the answer and explanation.</p><div id="qs"></div>
+      <p class="end"><a class="btn primary big" href="#/itmc/exam/${exam.id}">▶ Take this test</a></p>`;
+    const box = $app.querySelector('#qs');
+    qs.forEach((q) => {
+      if ([1, 13, 25, 30].includes(q.no)) { const p = ITMC.PARTS[q.part]; box.insertAdjacentHTML('beforeend', `<div class="part-h"><b>${p.name}</b> · ${p.range} · ${p.type}</div>`); }
+      const el = document.createElement('itmc-question'); box.appendChild(el);
+      el.setup({ q, mode: 'practice', badge: q.part === 4 ? 'BONUS' : q.type === 'fill' ? 'Fill-in' : 'Multiple choice' });
+    });
+  }
+
   /* ---------- Performance (admin only): insights per test across all students ---------- */
   const testKey = (a) => { const ex = ITMC.getExam(a.examId); return a.examId + (ex && ex.fresh ? ':' + (a.testId || a.id) : ''); };
   async function pagePerformance(arg) {
@@ -565,13 +581,14 @@
       if (isAdm && navEl && !pl) { pl = document.createElement('a'); pl.href = '#/itmc/performance'; pl.dataset.nav = 'performance'; pl.textContent = 'Performance'; navEl.appendChild(pl); }
       if (!isAdm && pl) pl.remove();
     }
-    document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ '': 'home', topics: 'topics', topic: 'topics', exams: 'exams', review: 'exams', glossary: 'glossary', history: 'history', performance: 'performance', exam: arg === 'diag' ? 'diag' : 'exams' }[page || ''] || 'home')));
+    document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ '': 'home', topics: 'topics', topic: 'topics', exams: 'exams', review: 'exams', glossary: 'glossary', history: 'history', performance: 'performance', preview: 'exams', exam: arg === 'diag' ? 'diag' : 'exams' }[page || ''] || 'home')));
     if (page === 'topics') pageTopics();
     else if (page === 'topic') pageTopic(arg);
     else if (page === 'exams') pageExams();
     else if (page === 'glossary') pageGlossary();
     else if (page === 'history') pageHistory();
     else if (page === 'performance') pagePerformance(arg);
+    else if (page === 'preview') pagePreview(arg);
     else if (page === 'exam') pageExam(arg);
     else if (page === 'review') pageReview(arg);
     else pageHome();
