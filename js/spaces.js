@@ -9,6 +9,9 @@
     { id: 'chess', icon: '♟️', name: 'Chess', tag: 'Lessons', title: 'Chess – lessons', desc: 'Chess lessons from the coach: video, pictures and files, with your own notes side by side.',
       nav: [['', 'Lessons']],
       render: (ctx, page, arg) => ITMC.chessSpace.render(ctx, page, arg) },
+    { id: 'english', icon: '🔤', name: 'English', tag: 'Peter', title: 'English for Peter – from beginner to Flyers', desc: 'Daily 15-minute English for Peter: a step-by-step path from the first words to Cambridge Flyers, with listening, speaking, reading and writing.',
+      nav: [['', 'Today'], ['path', 'Path'], ['words', 'Words'], ['progress', 'Progress']],
+      render: (ctx, page, arg) => ITMC.englishSpace.render(ctx, page, arg) },
   ];
   ITMC.currentSpace = 'itmc';
 })(globalThis);
