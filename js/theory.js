@@ -202,5 +202,27 @@
       ],
       vocab: ['fraction', 'numerator / denominator', 'simplest form', 'common denominator', 'of (multiply)', 'remaining / left'],
     },
+    13: {
+      key: [
+        'Days of the week repeat every 7 days. To move N days on, divide N by 7 and use only the remainder: 100 days on is 100 = 7 × 14 + 2, so just 2 days on.',
+        'Month lengths: 31 days in January, March, May, July, August, October and December; 30 days in April, June, September and November; February has 28, or 29 in a leap year.',
+        'A leap year is a year divisible by 4 (but a century year only when it is divisible by 400). A leap year has 366 days, an ordinary year 365.',
+        'Between the same date in two years there are 365 days (day of the week moves on 1) or 366 days if a 29 February falls in between (moves on 2).',
+        'Days between two dates: days left in the first month + whole months in between + the day number in the last month. “Counting both days” adds 1; “not counting the first day” does not.',
+        'Day of the year: add up the whole months first. In a leap year January + February + March = 31 + 29 + 31 = 91, so day 100 is 9 April.',
+        'Elapsed time: count on to the next whole hour, then the whole hours, then the rest. 9:25 → 13:41 is 35 min + 4 h − 19 min, easier as 4 h 16 min = 256 minutes.',
+        'Past midnight, take 24 hours (1440 minutes) off and the date moves on a day. The 24-hour clock writes 1:30 p.m. as 1330 and 6:05 a.m. as 0605.',
+        'Events that repeat every a days and every b days happen together again after the lowest common multiple of a and b days.',
+        'The first Monday of a month is on a date from 1 to 7; every later Monday is 7 days on, so the kth one is first + 7 × (k − 1).',
+      ],
+      ex: [
+        ['Today is Tuesday. What day will it be in 241 days?', '241 = 7 × 34 + 3, so count 3 days on from Tuesday → Friday.'],
+        ['In a year, 5 August is a Sunday. What day is 5 July?', 'July has 31 days, so 5 July is 31 days before 5 August. 31 = 7 × 4 + 3, so go back 3 days from Sunday → Thursday.'],
+        ['A year has 366 days. What date is day 100?', 'January + February + March = 31 + 29 + 31 = 91 days, so day 100 is the 9th day of April → 9 April.'],
+        ['A night bus leaves at 23:25 and takes 8 hours 20 minutes. When does it arrive?', '23:25 + 8 h 20 min = 31:45; take off 24 hours → 7:45 the next morning, written 0745.'],
+        ['If 1 August 2019 is a Thursday, what day is 1 August 2020?', '2020 is a leap year and 29 February 2020 falls in between, so there are 366 days: 366 = 7 × 52 + 2, two days on → Saturday.'],
+      ],
+      vocab: ['leap year', 'a.m. / p.m.', '24-hour clock', 'day of the week', 'elapsed time', 'counting both days'],
+    },
 };
 })(globalThis);

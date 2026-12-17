@@ -106,7 +106,7 @@
 
   function samplesHtml(id) {
     const rows = ITMC.TOPIC_SAMPLES[id].map(([k, no]) => { const p = ((ITMC.PAPERS || {})[k] || []).find((x) => x.no === no), e = ITMC.EXAMS.find((x) => x.paper === k); return p && e ? [e, p] : null; }).filter(Boolean);
-    return `<section class="card"><h2>Samples from the real papers <small>(${rows.length} questions from ITMC 2011–2025)</small></h2><p class="muted small">Real fraction questions taken from the 8 papers added on 14 Dec. Tap a question to see the answer and the working.</p>
+    return `<section class="card"><h2>Samples from the real papers <small>(${rows.length} questions)</small></h2><p class="muted small">Real questions on this topic, taken from the past papers in this app. Tap a question to see the answer and the working.</p>
       ${rows.map(([e, p]) => `<details class="ex"><summary><b>${esc(e.title.replace(' (Grade 4)', ''))} · Q${p.no}</b> – ${esc(p.text)}</summary>${p.img ? `<p><img src="${esc(p.img)}" alt="figure" style="max-width:100%"></p>` : ''}${p.options ? `<p class="small">${p.options.map((o, i) => `${'ABCDEFGH'[i]}. ${esc(o)}`).join(' · ')}</p>` : ''}<p><b>Answer: ${esc(String(p.ans))}</b></p><p>${esc(p.explain || '')}</p><p class="small"><a href="#/itmc/preview/${e.id}">Open the whole paper</a></p></details>`).join('')}</section>`;
   }
   function pageTopic(id) {

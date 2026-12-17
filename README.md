@@ -3,7 +3,7 @@
 Run locally: `python3 -m http.server 8765` in this folder, then open http://localhost:8765 (desktop or iPad on the same Wi-Fi: `http://<mac-ip>:8765`).
 No build step or dependencies. Progress is stored in the browser (localStorage).
 
-- `js/generators.js` – 45 question generators (answers computed, never hand-typed), 11 topics
+- `js/generators.js` – 130 question generators (answers computed, never hand-typed), 13 topics
 - `js/exam.js` – exam blueprint (12 + 12 MC, 5 fill-in, 1 bonus = 175 pts), scoring, 7 papers (diagnostic + 6 mocks)
 - `js/components.js` – shared `<itmc-question>` (semi-bold italic prompt, Scratch button) and `<scratch-pad>` (Apple Pencil)
 - `js/theory.js`, `js/glossary.js` – topic theory and maths vocabulary

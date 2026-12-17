@@ -18,6 +18,7 @@
     { id: 10, name: 'Data & probability', en: 'Charts, averages, chance', icon: '📊' },
     { id: 11, name: 'Bonus (20-point) problems', en: 'Multi-step challenge questions', icon: '⭐' },
     { id: 12, name: 'Fractions', en: 'Parts of a whole, fraction of a fraction, comparing and adding', icon: '🍰' },
+    { id: 13, name: 'Date & time calculation', en: 'Calendar, day of the week, elapsed time', icon: '📅' },
   ];
 
   const NAMES = ['Ann', 'Ben', 'Cara', 'Dan', 'Eva', 'Finn', 'Gus', 'Hana', 'Ivy', 'Jack', 'Kim', 'Leo', 'Mia', 'Nam', 'Lan', 'Minh', 'Linh', 'Bao'];
@@ -1266,6 +1267,133 @@
     }
     throw new Error('12j');
   }, { fillOk: false });
+
+  /* =================== 13. Date & time calculation =================== */
+  const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const dow = (y, m, d) => new Date(Date.UTC(y, m, d)).getUTCDay();
+  const dAdd = (y, m, d, n) => { const t = new Date(Date.UTC(y, m, d + n)); return [t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()]; };
+  const dBetween = (y1, m1, d1, y2, m2, d2) => Math.round((Date.UTC(y2, m2, d2) - Date.UTC(y1, m1, d1)) / 86400000);
+  const dTxt = (y, m, d) => `${d} ${MONTHS[m]}`;
+  const wdDis = (r, ans) => r.shuffle(DOW.filter((x) => x !== ans)).slice(0, 3);
+  const clk = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  const clk4 = (t) => String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0');
+  const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth'];
+  const MIN5 = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+
+  add('13a', 13, (r, lv) => {
+    const i = r.int(0, 6), back = lv > 1 && r.int(0, 1) === 1;
+    let N = r.int(15, 40 + lv * 150); if (N % 7 === 0) N += r.int(1, 6);
+    const idx = back ? (((i - N) % 7) + 7) % 7 : (i + N) % 7, ans = DOW[idx];
+    return {
+      text: `Today is ${DOW[i]}. What day of the week ${back ? `was it ${N} days ago` : `will it be ${N} days from today`}?`,
+      ans, distract: wdDis(r, ans),
+      explain: `A week has 7 days, and ${N} = 7 × ${Math.floor(N / 7)} + ${N % 7}. Whole weeks change nothing, so count ${N % 7} day${N % 7 === 1 ? '' : 's'} ${back ? 'back' : 'on'} from ${DOW[i]} → ${ans}.`,
+    };
+  }, { fillOk: false });
+
+  add('13b', 13, (r, lv) => {
+    const y = r.pick([2024, 2025, 2026, 2027, 2028]);
+    const m1 = r.int(0, 7), m2 = m1 + r.int(1, Math.min(4, 11 - m1)), d1 = r.int(1, 28), d2 = r.int(1, 28);
+    const w1 = dow(y, m1, d1), ans = DOW[dow(y, m2, d2)], diff = dBetween(y, m1, d1, y, m2, d2);
+    return {
+      text: `In ${y}, ${d1} ${MONTHS[m1]} is a ${DOW[w1]}. What day of the week is ${d2} ${MONTHS[m2]} in the same year? (${y} ${isLeap(y) ? 'is' : 'is not'} a leap year.)`,
+      ans, distract: wdDis(r, ans),
+      explain: `From ${d1} ${MONTHS[m1]} to ${d2} ${MONTHS[m2]} is ${diff} days. ${diff} = 7 × ${Math.floor(diff / 7)} + ${diff % 7}, so move ${diff % 7} day${diff % 7 === 1 ? '' : 's'} on from ${DOW[w1]} → ${ans}.`,
+    };
+  }, { fillOk: false });
+
+  add('13c', 13, (r, lv) => {
+    const leap = r.int(0, 1) === 1, y = leap ? 2024 : 2026, N = r.int(35, leap ? 366 : 365);
+    const [, m, d] = dAdd(y, 0, 1, N - 1), ans = dTxt(y, m, d);
+    const dis = [1, -1, 2, -2].map((k) => { const [, m2, d2] = dAdd(y, 0, 1, N - 1 + k); return dTxt(y, m2, d2); });
+    const before = Array.from({ length: m }, (_, k) => (k === 1 && leap ? 29 : MDAYS[k]));
+    const sum = before.reduce((a, b) => a + b, 0);
+    return {
+      text: `A year has ${leap ? 366 : 365} days: day 1 is 1 January and day ${leap ? 366 : 365} is 31 December. What is the date of day ${N} of that year? (It ${leap ? 'is' : 'is not'} a leap year, so February has ${leap ? 29 : 28} days.)`,
+      ans, distract: Array.from(new Set(dis.filter((x) => x !== ans))).slice(0, 3),
+      explain: `${m ? `January to ${MONTHS[m - 1]} use ${before.join(' + ')} = ${sum} days, so day ${N} is day ${N - sum} of ${MONTHS[m]}` : `Day ${N} is still in January`} → ${ans}.`,
+    };
+  }, { fillOk: false });
+
+  add('13d', 13, (r, lv) => {
+    const t1 = r.int(6, 11) * 60 + r.pick(MIN5), t2 = t1 + r.int(50, 90 + lv * 150);
+    return {
+      text: `A museum opens at ${clk(t1)} and closes at ${clk(t2)}. For how many minutes is it open?`,
+      ans: t2 - t1,
+      explain: `From ${clk(t1)} to ${clk(t2)} is ${Math.floor((t2 - t1) / 60)} hour${Math.floor((t2 - t1) / 60) === 1 ? '' : 's'} ${(t2 - t1) % 60} minutes = ${Math.floor((t2 - t1) / 60)} × 60 + ${(t2 - t1) % 60} = ${t2 - t1} minutes.`,
+    };
+  });
+
+  add('13e', 13, (r, lv) => {
+    const dep = r.int(19, 23) * 60 + r.pick(MIN5), dh = r.int(3, 9), dm = r.pick(MIN5.slice(1));
+    const tot = dep + dh * 60 + dm, ans = clk4(tot % 1440);
+    const dis = [tot, tot - 60, tot + 60, tot - 10, tot + 10].map((x) => clk4(((x % 1440) + 1440) % 1440));
+    return {
+      text: `A night bus leaves at ${clk(dep)} and the journey takes ${dh} hours ${dm} minutes. At what time does it arrive the next day? Write the answer as 4 digits in the 24-hour clock (for example 6:05 a.m. is written 0605).`,
+      ans, hint: 'Write 4 digits, 24-hour clock', distract: Array.from(new Set(dis.filter((x) => x !== ans))).slice(0, 3),
+      explain: `${clk(dep)} + ${dh} h ${dm} min = ${Math.floor(tot / 60)}:${String(tot % 60).padStart(2, '0')}. That is past midnight, so take away 24 hours: ${clk(tot % 1440)} → ${ans}.`,
+    };
+  }, { minLv: 2 });
+
+  add('13f', 13, (r, lv) => {
+    const y = r.pick([2024, 2026]), m1 = r.int(0, 8), m2 = m1 + r.int(1, Math.min(3, 11 - m1));
+    const d1 = r.int(1, 28), d2 = r.int(1, 28), diff = dBetween(y, m1, d1, y, m2, d2), both = r.int(0, 1) === 1;
+    const months = Array.from({ length: m2 - m1 - 1 }, (_, k) => (m1 + 1 + k === 1 && isLeap(y) ? 29 : MDAYS[m1 + 1 + k]));
+    const firstLeft = (m1 === 1 && isLeap(y) ? 29 : MDAYS[m1]) - d1;
+    return {
+      text: `In ${y}, how many days are there from ${d1} ${MONTHS[m1]} to ${d2} ${MONTHS[m2]}${both ? ', counting both of those days' : ', not counting the first day'}? (${y} ${isLeap(y) ? 'is' : 'is not'} a leap year.)`,
+      ans: diff + (both ? 1 : 0),
+      explain: `Days left in ${MONTHS[m1]}: ${firstLeft}.${months.length ? ` Whole months in between: ${months.length > 1 ? `${months.join(' + ')} = ` : ''}${months.reduce((a, b) => a + b, 0)}.` : ''} Days in ${MONTHS[m2]}: ${d2}. Total ${diff}${both ? `, and counting the first day as well gives ${diff + 1}` : ''}.`,
+    };
+  });
+
+  add('13g', 13, (r, lv) => {
+    const y = r.pick([2024, 2025, 2026, 2027]), m = r.int(0, 11), wd = r.int(0, 6), k = r.int(1, 3);
+    const w1 = dow(y, m, 1), first = 1 + (((wd - w1) % 7) + 7) % 7, ans = first + 7 * (k - 1);
+    if (ans > (m === 1 && isLeap(y) ? 29 : MDAYS[m])) return { text: `In ${y}, 1 ${MONTHS[m]} is a ${DOW[w1]}. On which date is the first ${DOW[wd]} of ${MONTHS[m]}?`, ans: first, explain: `From ${DOW[w1]} on the 1st, count on to the next ${DOW[wd]}: the ${first}${first === 1 ? 'st' : 'th'}.` };
+    return {
+      text: `In ${y}, 1 ${MONTHS[m]} is a ${DOW[w1]}. A club meets on the ${ORD[k]} ${DOW[wd]} of ${MONTHS[m]}. On which date does the club meet?`,
+      ans,
+      explain: `The first ${DOW[wd]} of ${MONTHS[m]} ${y} is the ${first}${first === 1 ? 'st' : first === 2 ? 'nd' : first === 3 ? 'rd' : 'th'}. Each later ${DOW[wd]} is 7 days on, so the ${ORD[k]} one is ${first} + 7 × ${k - 1} = ${ans}.`,
+    };
+  });
+
+  add('13h', 13, (r, lv) => {
+    const g = (x, z) => (z ? g(z, x % z) : x);
+    let a = r.pick([4, 5, 6]), b = r.pick([8, 9, 10, 12, 15]);
+    while (b % a === 0) b = r.pick([9, 10, 12, 15]);
+    const L = (a * b) / g(a, b);
+    const y = 2026, m = r.int(0, 8), d = r.int(1, 20), [, m2, d2] = dAdd(y, m, d, L);
+    const ans = dTxt(y, m2, d2);
+    const dis = [1, -1, 7, a + b].map((kk) => { const [, m3, d3] = dAdd(y, m, d, L + kk); return dTxt(y, m3, d3); });
+    return {
+      text: `Nam waters the plants every ${a} days and Lan waters them every ${b} days. They both water the plants on ${d} ${MONTHS[m]} ${y}. On which date do they next water the plants on the same day?`,
+      ans, distract: Array.from(new Set(dis.filter((x) => x !== ans))).slice(0, 3),
+      explain: `They meet again after the lowest common multiple of ${a} and ${b}, which is ${L} days. ${d} ${MONTHS[m]} + ${L} days = ${ans}.`,
+    };
+  }, { fillOk: false, minLv: 2 });
+
+  add('13i', 13, (r, lv) => {
+    const y = r.int(2016, 2032), m = r.int(0, 11), d = r.int(1, 28);
+    const w1 = dow(y, m, d), ans = DOW[dow(y + 1, m, d)], n = dBetween(y, m, d, y + 1, m, d);
+    return {
+      text: `If ${d} ${MONTHS[m]} ${y} is a ${DOW[w1]}, what day of the week is ${d} ${MONTHS[m]} ${y + 1}?`,
+      ans, distract: wdDis(r, ans),
+      explain: `There are ${n} days between the two dates because ${n === 366 ? 'a 29 February falls in between' : 'no 29 February falls in between'}. ${n} = 7 × ${Math.floor(n / 7)} + ${n % 7}, so the day moves on ${n % 7} → ${ans}.`,
+    };
+  }, { fillOk: false });
+
+  add('13j', 13, (r, lv) => {
+    const now = r.int(7, 22) * 60 + r.pick(MIN5), N = r.int(150, 400 + lv * 900);
+    const tot = now + N, ans = clk4(tot % 1440), days = Math.floor(tot / 1440);
+    const dis = [tot, tot - 60, tot + 60, tot - 100, tot + 100].map((x) => clk4(((x % 1440) + 1440) % 1440));
+    return {
+      text: `A digital clock shows ${clk(now)}. What time will it show in ${N} minutes? Write the answer as 4 digits in the 24-hour clock (for example 1:30 p.m. is written 1330).`,
+      ans, hint: 'Write 4 digits, 24-hour clock', distract: Array.from(new Set(dis.filter((x) => x !== ans))).slice(0, 3),
+      explain: `${N} minutes = ${Math.floor(N / 60)} hours ${N % 60} minutes. ${clk(now)} + ${Math.floor(N / 60)} h ${N % 60} min lands ${days ? `${days} day${days > 1 ? 's' : ''} later at ` : 'at '}${clk(tot % 1440)} → ${ans}.`,
+    };
+  }, { minLv: 2 });
 
   /* ---------- exports ---------- */
   ITMC.gensFor = (topic) => G.filter((x) => x.topic === topic);
