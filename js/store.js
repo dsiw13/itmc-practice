@@ -17,11 +17,17 @@
   });
 
   async function rpc(name, args, opt) {
-    const r = await fetch(cfg().supabaseUrl.replace(/\/+$/, '') + '/rest/v1/rpc/' + name, {
-      method: 'POST',
-      headers: { apikey: cfg().supabaseKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify(args || {}),
-    });
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl && opt && opt.timeout ? setTimeout(() => ctl.abort(), opt.timeout) : 0;
+    let r;
+    try {
+      r = await fetch(cfg().supabaseUrl.replace(/\/+$/, '') + '/rest/v1/rpc/' + name, {
+        method: 'POST',
+        headers: { apikey: cfg().supabaseKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(args || {}),
+        signal: ctl ? ctl.signal : undefined,
+      });
+    } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'timed out' : (e && e.message) || 'network error'); } finally { clearTimeout(timer); }
     if (!r.ok) {
       let m = '';
       try { m = (await r.json()).message || ''; } catch (e) { /* ignore */ }
@@ -88,7 +94,7 @@
     async get(id) { const r = await rpc('att_get', { p_token: tok(), p_space: space(), p_id: id }); return r ? fromRow(r) : null; },
     async add(list) {
       list = [].concat(list);
-      if (list.length) await rpc('att_add', { p_token: tok(), p_rows: list.map(toRow) });
+      if (list.length) await rpc('att_add', { p_token: tok(), p_rows: list.map(toRow) }, { quiet: true, timeout: 20000 }); // quiet: an expired session must never reload the page mid-submit
     },
     async qs(id) { return rpc('att_qs', { p_token: tok(), p_space: space(), p_id: id }); },
     async runStart(examId, testId) { try { await rpc('run_start', { p_token: tok(), p_space: space(), p_exam: examId, p_test: testId || '' }); } catch (e) { /* tracking only */ } },

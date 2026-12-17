@@ -172,6 +172,15 @@
   }
 
   /* ---------- exam flow ---------- */
+  function pageDebug() {
+    const rows = ITMC.logRead().slice().reverse();
+    const txt = ITMC.deviceInfo() + '\npending uploads: ' + S.pending.length + '\n\n' + rows.map((r) => `${r.t}  ${r.ev}  ${r.d}  ${r.h}`).join('\n');
+    $app.innerHTML = `<h1>Diagnostics</h1><section class="card"><p class="muted">Events recorded on this device (newest first). Send a screenshot or the copied text to the teacher if something did not work.</p>
+      <p><button class="btn primary" id="dcopy">Copy</button> <button class="btn" id="dclear">Clear</button></p><div class="debug-log">${esc(txt)}</div></section>`;
+    $app.querySelector('#dcopy').addEventListener('click', () => { try { navigator.clipboard.writeText(txt); } catch (e) { /* ignore */ } });
+    $app.querySelector('#dclear').addEventListener('click', () => { ITMC.logClear(); pageDebug(); });
+  }
+
   function pageExam(id) {
     const exam = ITMC.getExam(id);
     if (!exam) return (location.hash = '#/itmc/exams');
@@ -245,19 +254,41 @@
       } });
     });
     updateDone();
+    let submitting = false;
+    const btns = () => [$app.querySelector('#submit'), $app.querySelector('#submit2')].filter(Boolean);
+    const setBusy = (b, label) => btns().forEach((x) => { x.classList.toggle('busy', b); x.disabled = b; if (label) x.textContent = label; });
     const submit = async (auto) => {
-      const blanks = qs.filter((q) => ITMC.isBlank(run.answers[q.id])).length;
-      if (!auto && !confirm(blanks ? `${blanks} question${blanks > 1 ? 's are' : ' is'} unanswered. Submit now?` : 'Submit the exam?')) return;
-      const sc = ITMC.scoreExam(qs, run.answers);
-      const used = Math.min(total, (Date.now() - run.start) / 1000);
-      const att = { id: 'a' + Date.now(), examId: exam.id, ts: Date.now(), score: sc.total, parts: sc.parts, byTopic: sc.byTopic, answers: run.answers, timed: run.timed, used, qs, name: run.name || S.studentName || '' };
-      att.testId = run.testId || (exam.fresh ? att.id : '');
-      S.attempts.push(att); delete S.runs[exam.id];
-      if (store.enabled()) {
-        try { await store.add(att); } catch (e) { S.pending.push(att); setNet('Result saved on this device; it will upload to the shared history next time (' + e.message.slice(0, 50) + ').'); }
+      if (submitting) { ITMC.log('submit-ignored', 'already submitting'); return; }
+      submitting = true;
+      try {
+        ITMC.log('submit-tap', `${exam.id} auto=${!!auto} answered=${qs.filter((q) => !ITMC.isBlank(run.answers[q.id])).length}/${qs.length}`);
+        const blanks = qs.filter((q) => ITMC.isBlank(run.answers[q.id])).length;
+        if (!auto) {
+          const ok = await ITMC.ask(blanks ? `${blanks} question${blanks > 1 ? 's are' : ' is'} unanswered. Submit now?` : 'Submit the exam?', 'Submit', 'Keep working');
+          ITMC.log('submit-confirm', ok);
+          if (!ok) { submitting = false; return; }
+        }
+        setBusy(true, 'Submitting…');
+        const sc = ITMC.scoreExam(qs, run.answers);
+        const used = Math.min(total, (Date.now() - run.start) / 1000);
+        const att = { id: 'a' + Date.now(), examId: exam.id, ts: Date.now(), score: sc.total, parts: sc.parts, byTopic: sc.byTopic, answers: run.answers, timed: run.timed, used, qs, name: run.name || S.studentName || '' };
+        att.testId = run.testId || (exam.fresh ? att.id : '');
+        // 1) keep the result on this device first (queued for upload), so nothing can lose it
+        S.attempts.push(att); delete S.runs[exam.id];
+        if (store.enabled()) S.pending.push(att);
+        save();
+        ITMC.log('submit-saved-local', `${att.id} score=${sc.total}`);
+        // 2) show the result straight away; upload in the background (timeout, retried on next visit)
+        if (store.enabled()) {
+          store.add(att).then(() => { S.pending = S.pending.filter((x) => x.id !== att.id); save(); setNet(''); ITMC.log('submit-uploaded', att.id); },
+            (e) => { setNet('Result saved on this device; it will upload to the shared history next time (' + String(e.message).slice(0, 50) + ').'); ITMC.log('submit-upload-failed', e); });
+        }
+        location.hash = '#/itmc/review/' + att.id;
+      } catch (e) {
+        submitting = false; setBusy(false);
+        ITMC.log('submit-error', e);
+        alert('Submit failed: ' + (e && e.message) + '\nYour answers are still saved. Please tap Submit again; if it keeps failing, tell your teacher.');
       }
-      save();
-      location.hash = '#/itmc/review/' + att.id;
     };
     $app.querySelector('#submit').addEventListener('click', () => submit(false));
     $app.querySelector('#submit2').addEventListener('click', () => submit(false));
@@ -267,7 +298,7 @@
         const left = total - (Date.now() - run.start) / 1000;
         el.textContent = mmss(left);
         el.classList.toggle('warn', left < 600); el.classList.toggle('danger', left < 300);
-        if (left <= 0) { clearInterval(iv); alert('Time is up! Your paper is being submitted.'); submit(true); }
+        if (left <= 0) { clearInterval(iv); ITMC.log('time-up'); submit(true); }
       };
       const iv = setInterval(tick, 1000); tick();
       cleanup = () => clearInterval(iv);
@@ -606,6 +637,7 @@
     else if (page === 'glossary') pageGlossary();
     else if (page === 'history') pageHistory();
     else if (page === 'performance') pagePerformance(arg);
+    else if (page === 'debug') pageDebug();
     else if (page === 'preview') pagePreview(arg);
     else if (page === 'exam') pageExam(arg);
     else if (page === 'review') pageReview(arg);
