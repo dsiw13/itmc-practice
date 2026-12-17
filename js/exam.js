@@ -40,9 +40,16 @@
     return q;
   };
 
-  const pickGen = (r, topic, lv, used, needFill) => {
+  /* use = { genId: times shown } (this student's earlier diagnostics + this test so far). When given, pick the
+     least-used question type of the topic (this test weighs 10x), so every attempt shows new types. */
+  const pickGen = (r, topic, lv, used, needFill, use, spread) => {
     let pool = ITMC.gensFor(topic).filter((x) => (!needFill || x.fillOk !== false) && (x.minLv || 1) <= lv);
     if (!pool.length) pool = ITMC.gensFor(topic);
+    if (use && spread) {
+      const sc = (x) => (use.past[x.id] || 0) + 10 * (use.now[x.id] || 0);
+      const lo = Math.min(...pool.map(sc));
+      return r.pick(pool.filter((x) => sc(x) === lo));
+    }
     const fresh = pool.filter((x) => !used.has(x.id));
     return r.pick(fresh.length ? fresh : pool);
   };
@@ -70,7 +77,8 @@
     return { p1: of(1, 12), p2: of(13, 24), p3, p4: [11], from: key };
   };
 
-  ITMC.buildExam = function (seed, bp, avoid) {
+  ITMC.buildExam = function (seed, bp, avoid, genPast) {
+    const use = genPast ? { past: genPast, now: {} } : null;
     const r = ITMC.rng(seed);
     const plan = bp === 'diag' ? ITMC.realPlan(r) : bp ? BLUEPRINTS[bp] : {
       p1: r.shuffle([1, 1, 2, 3, 9, 10, 5, 6, 4, 7, 8, 3]),
@@ -87,11 +95,12 @@
         const lv = part === 1 ? 1 : part === 2 ? 2 : 3;
         let q = null;
         for (let tries = 0; tries < (avoid ? 60 : 12); tries++) {
-          const gen = pickGen(r, t, part === 1 ? 1 : lv, used, fill);
+          const gen = pickGen(r, t, part === 1 ? 1 : lv, used, fill, use, tries < 8);
           const cand = ITMC.makeQuestion(gen, r, lv, fill ? 'fill' : 'mc');
-          if (!seen.has(cand.text)) { q = cand; used.add(gen.id); break; }
+          if (!seen.has(cand.text)) { q = cand; used.add(gen.id); if (use) use.now[gen.id] = (use.now[gen.id] || 0) + 1; break; }
         }
         if (!q) q = ITMC.makeQuestion(pickGen(r, t, lv, used, fill), r, lv, fill ? 'fill' : 'mc');
+        if (!q.gen) q.gen = '';
         seen.add(q.text);
         q.part = part;
         q.no = qs.length + 1;
@@ -103,7 +112,7 @@
   };
 
   ITMC.EXAMS = [
-    { id: 'diag', added: '2026-12-11', title: 'Diagnostic test', desc: 'Every new attempt copies the exact topic-by-question structure of one of the 13 real papers (2011-2025, Official 2019 and Past papers 1-4) with brand-new questions, never repeating earlier attempts.', seed: 2026, bp: 'diag', fresh: true },
+    { id: 'diag', added: '2026-12-11', title: 'Diagnostic test', desc: 'Every new attempt copies the exact topic-by-question structure of one of the 13 real papers (2011-2025, Official 2019 and Past papers 1-4) with brand-new questions. Each attempt favours question types the student has not met yet, so repeated tests cover every type that can appear.', seed: 2026, bp: 'diag', fresh: true },
     { id: 'mock1', added: '2026-12-11', title: 'Mock exam 1', desc: 'Full 90-minute practice paper.', seed: 101 },
     { id: 'mock2', added: '2026-12-11', title: 'Mock exam 2', desc: 'Full 90-minute practice paper.', seed: 202 },
     { id: 'mock3', added: '2026-12-11', title: 'Mock exam 3', desc: 'Full 90-minute practice paper.', seed: 303 },
@@ -133,7 +142,7 @@
       return q;
     });
   };
-  ITMC.questionsOf = (exam, seed, avoid) => (exam.paper ? ITMC.paperQuestions(exam.paper) : ITMC.buildExam(seed === undefined ? exam.seed : seed, exam.bp, avoid));
+  ITMC.questionsOf = (exam, seed, avoid, genPast) => (exam.paper ? ITMC.paperQuestions(exam.paper) : ITMC.buildExam(seed === undefined ? exam.seed : seed, exam.bp, avoid, genPast));
 
   /* Practice set for a topic: cycles generators with rising difficulty */
   ITMC.practiceSet = function (topic, round, n) {

@@ -256,6 +256,19 @@ begin
     lateral jsonb_array_elements(t.qs) q), '[]'::jsonb);
 end $$;
 
+create or replace function public.att_seen_gens(p_token text, p_space text, p_exam text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare a public.accounts;
+begin
+  a := public._sess(p_token);
+  if not public._can(a, p_space) then raise exception 'forbidden'; end if;
+  return coalesce((select jsonb_object_agg(g, n) from (
+    select q->>'gen' g, count(*) n from (
+      select qs from public.attempts where space = p_space and exam_id = p_exam and username = a.username and qs is not null order by ts desc limit 30) t,
+      lateral jsonb_array_elements(t.qs) q group by 1) x where g is not null and g <> 'paper'), '{}'::jsonb);
+end $$;
+grant execute on function public.att_seen_gens(text, text, text) to anon;
+
 grant execute on function
   public.auth_login(text, text), public.auth_me(text), public.auth_logout(text), public.auth_change_password(text, text, text),
   public.acct_list(text), public.acct_save(text, text, text, text[], boolean, boolean), public.acct_delete(text, text),

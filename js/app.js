@@ -208,7 +208,12 @@
         const avoid = new Set(ITMC.questionsOf(exam).map((q) => q.text));
         S.attempts.filter((a) => a.examId === exam.id && a.qs && same(a.name, nm)).forEach((a) => a.qs.forEach((q) => avoid.add(q.text)));
         if (store.enabled()) { try { (await store.seen(nm, exam.id)).forEach((t) => avoid.add(t)); } catch (e) { /* offline: fall back to local knowledge */ } }
-        run0.qs = ITMC.questionsOf(exam, Math.floor(Math.random() * 1e9) + 1, avoid);
+        // how often each question type (generator) already appeared for this student -> next test favours unseen types
+        const genPast = {};
+        const addGen = (id) => { if (id && id !== 'paper') genPast[id] = (genPast[id] || 0) + 1; };
+        S.attempts.filter((a) => a.examId === exam.id && a.qs && same(a.name, nm)).forEach((a) => a.qs.forEach((q) => addGen(q.gen)));
+        if (store.enabled()) { try { const gp = await store.seenGens(exam.id); Object.keys(gp).forEach((k) => { genPast[k] = Math.max(genPast[k] || 0, gp[k]); }); } catch (e) { /* RPC not installed yet: local history only */ } }
+        run0.qs = ITMC.questionsOf(exam, Math.floor(Math.random() * 1e9) + 1, avoid, genPast);
       }
       if (exam.fresh && !run0.testId) run0.testId = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       S.runs[exam.id] = run0;
