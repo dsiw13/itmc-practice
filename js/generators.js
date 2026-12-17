@@ -18,7 +18,7 @@
     { id: 10, name: 'Data & probability', en: 'Charts, averages, chance', icon: '📊' },
     { id: 11, name: 'Bonus (20-point) problems', en: 'Multi-step challenge questions', icon: '⭐' },
     { id: 12, name: 'Fractions', en: 'Parts of a whole, fraction of a fraction, comparing and adding', icon: '🍰' },
-    { id: 13, name: 'Date & time calculation', en: 'Calendar, day of the week, elapsed time', icon: '📅' },
+    { id: 13, name: 'Day of the week & calendar', en: 'Dates forward and back, normal and leap years', icon: '📅' },
   ];
 
   const NAMES = ['Ann', 'Ben', 'Cara', 'Dan', 'Eva', 'Finn', 'Gus', 'Hana', 'Ivy', 'Jack', 'Kim', 'Leo', 'Mia', 'Nam', 'Lan', 'Minh', 'Linh', 'Bao'];
@@ -1074,6 +1074,37 @@
     };
   }, { minLv: 2 });
 
+  add('9i', 9, (r, lv) => {
+    const t1 = r.int(6, 11) * 60 + r.pick(MIN5), t2 = t1 + r.int(50, 90 + lv * 150);
+    return {
+      text: `A museum opens at ${clk(t1)} and closes at ${clk(t2)}. For how many minutes is it open?`,
+      ans: t2 - t1,
+      explain: `From ${clk(t1)} to ${clk(t2)} is ${Math.floor((t2 - t1) / 60)} hour${Math.floor((t2 - t1) / 60) === 1 ? '' : 's'} ${(t2 - t1) % 60} minutes = ${Math.floor((t2 - t1) / 60)} × 60 + ${(t2 - t1) % 60} = ${t2 - t1} minutes.`,
+    };
+  });
+
+  add('9j', 9, (r, lv) => {
+    const dep = r.int(19, 23) * 60 + r.pick(MIN5), dh = r.int(3, 9), dm = r.pick(MIN5.slice(1));
+    const tot = dep + dh * 60 + dm, ans = clk4(tot % 1440);
+    const dis = [tot, tot - 60, tot + 60, tot - 10, tot + 10].map((x) => clk4(((x % 1440) + 1440) % 1440));
+    return {
+      text: `A night bus leaves at ${clk(dep)} and the journey takes ${dh} hours ${dm} minutes. At what time does it arrive the next day? Write the answer as 4 digits in the 24-hour clock (for example 6:05 a.m. is written 0605).`,
+      ans, hint: 'Write 4 digits, 24-hour clock', distract: Array.from(new Set(dis.filter((x) => x !== ans))).slice(0, 3),
+      explain: `${clk(dep)} + ${dh} h ${dm} min = ${Math.floor(tot / 60)}:${String(tot % 60).padStart(2, '0')}. That is past midnight, so take away 24 hours: ${clk(tot % 1440)} → ${ans}.`,
+    };
+  }, { minLv: 2 });
+
+  add('9k', 9, (r, lv) => {
+    const now = r.int(7, 22) * 60 + r.pick(MIN5), N = r.int(150, 400 + lv * 900);
+    const tot = now + N, ans = clk4(tot % 1440), days = Math.floor(tot / 1440);
+    const dis = [tot, tot - 60, tot + 60, tot - 100, tot + 100].map((x) => clk4(((x % 1440) + 1440) % 1440));
+    return {
+      text: `A digital clock shows ${clk(now)}. What time will it show in ${N} minutes? Write the answer as 4 digits in the 24-hour clock (for example 1:30 p.m. is written 1330).`,
+      ans, hint: 'Write 4 digits, 24-hour clock', distract: Array.from(new Set(dis.filter((x) => x !== ans))).slice(0, 3),
+      explain: `${N} minutes = ${Math.floor(N / 60)} hours ${N % 60} minutes. ${clk(now)} + ${Math.floor(N / 60)} h ${N % 60} min lands ${days ? `${days} day${days > 1 ? 's' : ''} later at ` : 'at '}${clk(tot % 1440)} → ${ans}.`,
+    };
+  }, { minLv: 2 });
+
   /* ---- 10. Data ---- */
   add('10d', 10, (r, lv) => {
     const m1 = r.int(2, 4), m2 = r.int(2, 4), parts = 1 + m1 + m1 * m2;
@@ -1316,26 +1347,6 @@
     };
   }, { fillOk: false });
 
-  add('13d', 13, (r, lv) => {
-    const t1 = r.int(6, 11) * 60 + r.pick(MIN5), t2 = t1 + r.int(50, 90 + lv * 150);
-    return {
-      text: `A museum opens at ${clk(t1)} and closes at ${clk(t2)}. For how many minutes is it open?`,
-      ans: t2 - t1,
-      explain: `From ${clk(t1)} to ${clk(t2)} is ${Math.floor((t2 - t1) / 60)} hour${Math.floor((t2 - t1) / 60) === 1 ? '' : 's'} ${(t2 - t1) % 60} minutes = ${Math.floor((t2 - t1) / 60)} × 60 + ${(t2 - t1) % 60} = ${t2 - t1} minutes.`,
-    };
-  });
-
-  add('13e', 13, (r, lv) => {
-    const dep = r.int(19, 23) * 60 + r.pick(MIN5), dh = r.int(3, 9), dm = r.pick(MIN5.slice(1));
-    const tot = dep + dh * 60 + dm, ans = clk4(tot % 1440);
-    const dis = [tot, tot - 60, tot + 60, tot - 10, tot + 10].map((x) => clk4(((x % 1440) + 1440) % 1440));
-    return {
-      text: `A night bus leaves at ${clk(dep)} and the journey takes ${dh} hours ${dm} minutes. At what time does it arrive the next day? Write the answer as 4 digits in the 24-hour clock (for example 6:05 a.m. is written 0605).`,
-      ans, hint: 'Write 4 digits, 24-hour clock', distract: Array.from(new Set(dis.filter((x) => x !== ans))).slice(0, 3),
-      explain: `${clk(dep)} + ${dh} h ${dm} min = ${Math.floor(tot / 60)}:${String(tot % 60).padStart(2, '0')}. That is past midnight, so take away 24 hours: ${clk(tot % 1440)} → ${ans}.`,
-    };
-  }, { minLv: 2 });
-
   add('13f', 13, (r, lv) => {
     const y = r.pick([2024, 2026]), m1 = r.int(0, 8), m2 = m1 + r.int(1, Math.min(3, 11 - m1));
     const d1 = r.int(1, 28), d2 = r.int(1, 28), diff = dBetween(y, m1, d1, y, m2, d2), both = r.int(0, 1) === 1;
@@ -1385,15 +1396,83 @@
   }, { fillOk: false });
 
   add('13j', 13, (r, lv) => {
-    const now = r.int(7, 22) * 60 + r.pick(MIN5), N = r.int(150, 400 + lv * 900);
-    const tot = now + N, ans = clk4(tot % 1440), days = Math.floor(tot / 1440);
-    const dis = [tot, tot - 60, tot + 60, tot - 100, tot + 100].map((x) => clk4(((x % 1440) + 1440) % 1440));
+    const y = r.int(2014, 2034), m = r.int(0, 11), d = r.int(1, 28);
+    const k = r.int(2, 3 + lv * 2), back = lv > 1 && r.int(0, 1) === 1, y2 = back ? y - k : y + k;
+    const w1 = dow(y, m, d), ans = DOW[dow(y2, m, d)];
+    const n = Math.abs(dBetween(y, m, d, y2, m, d));
+    const leaps = n - 365 * k;
     return {
-      text: `A digital clock shows ${clk(now)}. What time will it show in ${N} minutes? Write the answer as 4 digits in the 24-hour clock (for example 1:30 p.m. is written 1330).`,
-      ans, hint: 'Write 4 digits, 24-hour clock', distract: Array.from(new Set(dis.filter((x) => x !== ans))).slice(0, 3),
-      explain: `${N} minutes = ${Math.floor(N / 60)} hours ${N % 60} minutes. ${clk(now)} + ${Math.floor(N / 60)} h ${N % 60} min lands ${days ? `${days} day${days > 1 ? 's' : ''} later at ` : 'at '}${clk(tot % 1440)} → ${ans}.`,
+      text: `If ${d} ${MONTHS[m]} ${y} is a ${DOW[w1]}, what day of the week ${back ? 'was' : 'is'} ${d} ${MONTHS[m]} ${y2}?`,
+      ans, distract: wdDis(r, ans),
+      explain: `${k} years hold ${n} days: ${k} × 365 = ${365 * k}${leaps ? `, plus ${leaps} day${leaps === 1 ? '' : 's'} for the ${leaps === 1 ? '29 February' : `${leaps} 29 Februarys`} in between` : ', and no 29 February falls in between'}. ${n} = 7 × ${Math.floor(n / 7)} + ${n % 7}, so the day moves ${back ? 'back' : 'on'} ${n % 7} from ${DOW[w1]} → ${ans}.`,
     };
-  }, { minLv: 2 });
+  }, { fillOk: false });
+
+  add('13k', 13, (r, lv) => {
+    const y = r.pick([2024, 2025, 2026, 2027, 2028, 2032, 2036]), leap = isLeap(y);
+    const w1 = dow(y, 0, 1), ans = DOW[dow(y, 11, 31)], n = leap ? 366 : 365;
+    return {
+      text: `1 January ${y} is a ${DOW[w1]}. What day of the week is 31 December of the same year? (${y} ${leap ? 'is' : 'is not'} a leap year.)`,
+      ans, distract: wdDis(r, ans),
+      explain: `${y} has ${n} days, so 31 December is ${n - 1} days after 1 January. ${n - 1} = 7 × ${Math.floor((n - 1) / 7)}${(n - 1) % 7 ? ` + ${(n - 1) % 7}, so move ${(n - 1) % 7} day${(n - 1) % 7 === 1 ? '' : 's'} on from ${DOW[w1]}` : ' exactly, a whole number of weeks, so the weekday does not change'} → ${ans}. In a${leap ? ' leap' : 'n ordinary'} year the last day of the year is ${leap ? 'one day further on than' : 'the same weekday as'} the first.`,
+    };
+  }, { fillOk: false });
+
+  add('13l', 13, (r, lv) => {
+    const leap = r.int(0, 1) === 1, y = leap ? 2024 : 2026, N = r.int(40, leap ? 366 : 365);
+    const w1 = dow(y, 0, 1), ans = DOW[dow(y, 0, N)];
+    const [, m2, d2] = dAdd(y, 0, 1, N - 1);
+    return {
+      text: `In a year of ${leap ? 366 : 365} days, 1 January is a ${DOW[w1]}. What day of the week is day ${N} of that year? (It ${leap ? 'is' : 'is not'} a leap year.)`,
+      ans, distract: wdDis(r, ans),
+      explain: `Day ${N} is ${N - 1} days after day 1. ${N - 1} = 7 × ${Math.floor((N - 1) / 7)}${(N - 1) % 7 ? ` + ${(N - 1) % 7}, so count ${(N - 1) % 7} day${(N - 1) % 7 === 1 ? '' : 's'} on from ${DOW[w1]}` : ' exactly, a whole number of weeks, so the weekday does not change'} → ${ans}. (Day ${N} is ${dTxt(y, m2, d2)}.)`,
+    };
+  }, { fillOk: false });
+
+  add('13m', 13, (r, lv) => {
+    const y = r.pick([2024, 2025, 2026, 2027, 2028]), m = r.int(0, 11), wd = r.int(0, 6);
+    const len = m === 1 && isLeap(y) ? 29 : MDAYS[m], w1 = dow(y, m, 1);
+    const first = 1 + (((wd - w1) % 7) + 7) % 7, ans = Math.floor((len - first) / 7) + 1;
+    const dates = []; for (let d = first; d <= len; d += 7) dates.push(d);
+    return {
+      text: `In ${y}, 1 ${MONTHS[m]} is a ${DOW[w1]} and ${MONTHS[m]} has ${len} days${m === 1 ? ` (${y} ${isLeap(y) ? 'is' : 'is not'} a leap year)` : ''}. How many ${DOW[wd]}s are there in ${MONTHS[m]} ${y}?`,
+      ans, distract: [3, 4, 5, 6].filter((x) => x !== ans).map(String),
+      explain: `The first ${DOW[wd]} is the ${first}${first === 1 ? 'st' : first === 2 ? 'nd' : first === 3 ? 'rd' : 'th'}, then every 7 days: ${dates.join(', ')}. That is ${ans} ${DOW[wd]}s.`,
+    };
+  });
+
+  add('13n', 13, (r, lv) => {
+    const cen = lv > 1 && r.int(0, 1) === 1;
+    const ans = cen ? r.pick([1600, 2000, 2400, 1200]) : r.pick([2024, 2028, 2032, 2036, 2016, 2012]);
+    const wrong = cen ? [1700, 1800, 1900, 2100, 2200, 2300] : [2025, 2026, 2027, 2030, 2031, 2034, 2035];
+    return {
+      text: `Which of these years is a leap year?`,
+      ans: String(ans), distract: r.shuffle(wrong).slice(0, 3).map(String),
+      explain: `A year is a leap year when it divides by 4, except a century year, which must divide by 400. ${ans} ÷ 4 = ${ans / 4}${ans % 100 === 0 ? ` and ${ans} ÷ 400 = ${ans / 400}` : ''}, so ${ans} is a leap year.${cen ? ' The other century years here divide by 4 but not by 400, so they are ordinary years of 365 days.' : ''}`,
+    };
+  }, { fillOk: false });
+
+  add('13o', 13, (r, lv) => {
+    const y = r.pick([2024, 2025, 2026, 2028]), m = r.int(3, 11), d = r.int(1, 28);
+    let N = r.int(30, 60 + lv * 150); if (N % 7 === 0) N += r.int(1, 6);
+    const [y2, m2, d2] = dAdd(y, m, d, -N), w = dow(y, m, d), ans = DOW[dow(y2, m2, d2)];
+    return {
+      text: `${d} ${MONTHS[m]} ${y} is a ${DOW[w]}. What day of the week was it ${N} days earlier?`,
+      ans, distract: wdDis(r, ans),
+      explain: `${N} = 7 × ${Math.floor(N / 7)} + ${N % 7}, so count ${N % 7} day${N % 7 === 1 ? '' : 's'} back from ${DOW[w]} → ${ans}. (The date is ${dTxt(y2, m2, d2)} ${y2}.)`,
+    };
+  }, { fillOk: false });
+
+  add('13p', 13, (r, lv) => {
+    const y = r.int(2015, 2030), m = r.int(0, 11), d = r.int(1, 28), w1 = dow(y, m, d);
+    let y2 = y + 1; while (dow(y2, m, d) !== w1) y2++;
+    const gap = y2 - y, leaps = Math.abs(dBetween(y, m, d, y2, m, d)) - 365 * gap;
+    return {
+      text: `${d} ${MONTHS[m]} ${y} is a ${DOW[w1]}. In which year does ${d} ${MONTHS[m]} next fall on a ${DOW[w1]} again?`,
+      ans: String(y2), distract: r.shuffle([y + 1, y + 5, y + 6, y + 7, y + 11, y + 12].filter((x) => x !== y2)).slice(0, 3).map(String),
+      explain: `Each ordinary year moves the weekday on 1 and each leap day moves it on 1 more. From ${y} to ${y2} there are ${gap} years with ${leaps} leap day${leaps === 1 ? '' : 's'}, a total shift of ${gap + leaps} = 7 × ${(gap + leaps) / 7} days — a whole number of weeks, so the weekday repeats in ${y2}.`,
+    };
+  }, { fillOk: false, minLv: 3 });
 
   /* ---------- exports ---------- */
   ITMC.gensFor = (topic) => G.filter((x) => x.topic === topic);
