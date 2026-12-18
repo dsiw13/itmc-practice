@@ -148,6 +148,31 @@
       return q;
     });
   };
+  /* A real paper is the source of truth for its own answers. If one is corrected after a test was
+     sat, the attempt still carries the old answer in its saved question list, so refresh it from the
+     paper and mark the paper again. Only answers and explanations are touched, and only when the
+     saved options still match the paper's, so stored option numbers keep their meaning. */
+  ITMC.remark = function (at) {
+    if (!at || !at.qs || !at.answers) return false;
+    const exam = ITMC.getExam(at.examId);
+    const paper = exam && exam.paper ? (ITMC.PAPERS || {})[exam.paper] : null;
+    if (!paper) return false;
+    let touched = false;
+    at.qs.forEach((q) => {
+      const p = paper.find((x) => x.no === q.no);
+      if (!p || p.type !== q.type) return;
+      if (q.type === 'mc' && (!q.options || !p.options || q.options.length !== p.options.length || q.options.some((o, i) => o !== p.options[i]))) return;
+      if (String(p.ans) !== String(q.ans)) { q.ans = String(p.ans); touched = true; }
+      if (p.explain && p.explain !== q.explain) { q.explain = p.explain; touched = true; }
+    });
+    if (!touched) return false;
+    const sc = ITMC.scoreExam(at.qs, at.answers);
+    at.remarked = true;
+    if (sc.total === at.score) return false;
+    at.score = sc.total; at.parts = sc.parts; at.byTopic = sc.byTopic;
+    return true;
+  };
+
   ITMC.questionsOf = (exam, seed, avoid, genPast) => (exam.paper ? ITMC.paperQuestions(exam.paper) : ITMC.buildExam(seed === undefined ? exam.seed : seed, exam.bp, avoid, genPast));
 
   /* Practice set for a topic: cycles generators with rising difficulty */

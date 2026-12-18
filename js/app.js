@@ -9,6 +9,7 @@
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
   S = Object.assign({ attempts: [], practice: {}, plan: {}, runs: {}, studentName: '' }, S);
+  S.attempts.forEach((a) => ITMC.remark(a));   // a paper's answer key may have been corrected since
   const save = () => {
     const o = Object.assign({}, S);
     if (ITMC.store.enabled()) delete o.attempts; // shared history lives online, not in this browser
@@ -31,6 +32,7 @@
       const queue = legacy.concat(S.pending);
       if (queue.length) { await store.add(queue); S.pending = []; }
       S.attempts = await store.list();
+      S.attempts.forEach((a) => ITMC.remark(a));
       setNet('');
     } catch (e) {
       setNet('Could not reach the shared history (' + e.message.slice(0, 60) + '). Showing what is saved on this device.');
@@ -362,6 +364,7 @@
       try {
         const full = await store.get(aid);
         if (full) { if (at) Object.assign(at, full); else { at = full; S.attempts.push(at); } }
+        ITMC.remark(at);
       } catch (e) { $app.innerHTML = '<p class="card">Could not load this result: ' + esc(e.message) + '</p>'; return; }
     }
     if (!at || !at.answers) return (location.hash = '#/itmc/exams');
@@ -373,6 +376,7 @@
       <section class="card result"><h1>${esc(exam.title)} · results</h1>
         <p class="muted">Student: <b>${esc(at.name || '—')}</b> · ${new Date(at.ts).toLocaleString('en-GB')}</p>
         <div class="score"><b>${fmt(at.score)}</b><span>/ ${ITMC.MAX_SCORE} points</span></div>
+        ${at.remarked ? '<p class="muted small">⚠️ An answer in this paper was corrected after this test was sat. The result below has been marked again with the corrected answer key; the total kept in the shared history may still be the old one.</p>' : ''}
         <p>${exam.cutBasis === 'rule' ? '' : medal ? `Equivalent to a <b>${medal[1]}</b> award at the 2025–2026 cut-offs.` : 'Below the Merit cut-off (62 points) of 2025–2026.'} Time used: ${mmss(at.used || 0)}${at.timed ? '' : ' (untimed)'}.</p>
         <table class="rules"><thead><tr><th>Part</th><th>Score</th><th>Maximum</th></tr></thead><tbody>${[1, 2, 3, 4].map((k) => `<tr><td>${ITMC.PARTS[k].name}</td><td>${fmt(at.parts[k])}</td><td>${[48, 72, 35, 20][k - 1]}</td></tr>`).join('')}</tbody></table>
         <h3>By topic</h3><div class="bars">${ITMC.TOPICS.filter((t) => at.byTopic[t.id]).map((t) => { const v = at.byTopic[t.id], p = Math.round((100 * v.ok) / v.n); return `<a class="bar ${level(v)}" href="#/itmc/topic/${t.id}"><span class="bar-l">${t.icon} ${t.id}. ${esc(t.name)}</span><span class="bar-t"><i style="width:${p}%"></i></span><span class="bar-v">${v.ok}/${v.n}</span></a>`; }).join('')}</div>
