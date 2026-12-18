@@ -66,8 +66,8 @@
   };
 
   /* Diagnostic blueprint: copy the exact topic-by-position structure of one real paper
-     (Official 2019, Past papers 1-4 added 12 Dec, ITMC 2011-2025 added 14 Dec, ITMC 2025 National round added 17 Dec), chosen at random per test. */
-  ITMC.REAL_PLAN_KEYS = ['official2019', 'paper1', 'paper2', 'paper3', 'paper4', 'itmc2011', 'itmc2012', 'itmc2013', 'itmc2020', 'itmc2021', 'itmc2022', 'itmc2023', 'itmc2025', 'itmc2025nat'];
+     (Official 2019, Past papers 1-4 added 12 Dec, ITMC 2011-2025 added 14 Dec, ITMC 2025 National round added 17 Dec, ITMC 2024 Preliminary added 18 Dec), chosen at random per test. */
+  ITMC.REAL_PLAN_KEYS = ['official2019', 'paper1', 'paper2', 'paper3', 'paper4', 'itmc2011', 'itmc2012', 'itmc2013', 'itmc2020', 'itmc2021', 'itmc2022', 'itmc2023', 'itmc2025', 'itmc2025nat', 'itmc2024pre'];
   ITMC.realPlan = function (r) {
     const P = ITMC.PAPERS || {}, keys = ITMC.REAL_PLAN_KEYS.filter((k) => (P[k] || []).length === 30);
     if (!keys.length) return BLUEPRINTS.diag;
@@ -112,7 +112,7 @@
   };
 
   ITMC.EXAMS = [
-    { id: 'diag', added: '2026-12-11', title: 'Diagnostic test', desc: 'Every new attempt copies the exact topic-by-question structure of one of the 14 real papers (2011-2025, Official 2019 and Past papers 1-4) with brand-new questions. Each attempt favours question types the student has not met yet, so repeated tests cover every type that can appear.', seed: 2026, bp: 'diag', fresh: true },
+    { id: 'diag', added: '2026-12-11', title: 'Diagnostic test', desc: 'Every new attempt copies the exact topic-by-question structure of one of the 15 real papers (2011-2025, Official 2019 and Past papers 1-4) with brand-new questions. Each attempt favours question types the student has not met yet, so repeated tests cover every type that can appear.', seed: 2026, bp: 'diag', fresh: true },
     { id: 'mock1', added: '2026-12-11', title: 'Mock exam 1', desc: 'Full 90-minute practice paper.', seed: 101 },
     { id: 'mock2', added: '2026-12-11', title: 'Mock exam 2', desc: 'Full 90-minute practice paper.', seed: 202 },
     { id: 'mock3', added: '2026-12-11', title: 'Mock exam 3', desc: 'Full 90-minute practice paper.', seed: 303 },
@@ -132,6 +132,7 @@
     { id: 'itmc2022', added: '2026-12-14', title: 'ITMC 2022 (Grade 4)', desc: 'Real ITMC 2022 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2022', cutBasis: 'rule' },
     { id: 'itmc2023', added: '2026-12-14', title: 'ITMC 2023 (Grade 4)', desc: 'Real ITMC 2023 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2023', cutBasis: 'rule' },
     { id: 'itmc2025', added: '2026-12-14', title: 'ITMC 2025 (Grade 4)', desc: 'Real ITMC 2025 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2025', cutBasis: 'rule' },
+    { id: 'itmc2024pre', added: '2026-12-18', title: 'ITMC 2024 Preliminary round (Grade 4)', desc: 'The real ITMC 2024 Preliminary Round Grade 4 paper (29 questions + 1 bonus) from the CodeMath.vn collection, with figures. Answers and worked explanations added for this app; three printing mistakes in the source are corrected and flagged in the explanations. Scored with the standard ITMC rules.', paper: 'itmc2024pre', cutBasis: 'rule' },
     { id: 'comp01', added: '2026-12-17', title: 'Compilation paper 01 (2018 Pre-NE)', desc: 'Paper \u0110\u1ec0 S\u1ed0 01 of the \u201cT\u1ed5ng h\u1ee3p \u0111\u1ec1 thi ITMC kh\u1ed1i 4\u201d collection: the 2018 Preliminary National Examination. Same questions as Past paper 1, offered again as a separate sitting so a fresh attempt can be scored on its own.', paper: 'paper1', cutBasis: 'rule' },
     { id: 'comp02', added: '2026-12-17', title: 'Compilation paper 02', desc: 'Paper \u0110\u1ec0 S\u1ed0 02 of the \u201cT\u1ed5ng h\u1ee3p \u0111\u1ec1 thi ITMC kh\u1ed1i 4\u201d collection. Same questions as Past paper 2, offered again as a separate sitting so a fresh attempt can be scored on its own.', paper: 'paper2', cutBasis: 'rule' },
     { id: 'comp03', added: '2026-12-17', title: 'Compilation paper 03', desc: 'Paper \u0110\u1ec0 S\u1ed0 03 of the \u201cT\u1ed5ng h\u1ee3p \u0111\u1ec1 thi ITMC kh\u1ed1i 4\u201d collection. Same questions as Past paper 3; multi-part items are adapted to one answer. Offered again as a separate sitting so a fresh attempt can be scored on its own.', paper: 'paper3', cutBasis: 'rule' },
