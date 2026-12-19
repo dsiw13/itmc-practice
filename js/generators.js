@@ -91,11 +91,11 @@
     ];
     const op = r.pick(ops), a = r.int(2, 9), b = r.int(2, 9), c = r.int(2, 9);
     const x = op.f(a, b);
-    if (lv < 2) return { text: `Define a ★ b = ${op.t}. What is ${a} ★ ${b}?`, ans: x, explain: `Thay a = ${a}, b = ${b}: ${op.t} = ${x}.` };
+    if (lv < 2) return { text: `For any two numbers a and b, “a star b” means ${op.t}. What is ${a} star ${b}?`, ans: x, explain: `Put a = ${a} and b = ${b} into the rule: ${op.t} = ${x}.` };
     const y = op.f(x, c);
     return {
-      text: `Define a ★ b = ${op.t}. What is (${a} ★ ${b}) ★ ${c}?`, ans: y,
-      explain: `Work inside the brackets first: ${a} ★ ${b} = ${x}. Then ${x} ★ ${c} = ${y}.`,
+      text: `For any two numbers a and b, “a star b” means ${op.t}. What is (${a} star ${b}) star ${c}?`, ans: y,
+      explain: `Work inside the brackets first: ${a} star ${b} = ${x}. Then ${x} star ${c} = ${y}.`,
     };
   });
   add('1c', 1, (r, lv) => {
@@ -646,13 +646,13 @@
     const mk = () => { const b = r.int(2, 9), q = r.int(2, 9); return { a: b * q, b, q }; };
     const op = (o) => Number(`${o.q}${o.a * o.b}`);
     const e = mk(); let x = mk(); while (x.a === e.a && x.b === e.b) x = mk();
-    const intro = `For numbers a and b where a is a multiple of b, define a @ b as the number made by writing (a ÷ b) and then (a × b) next to each other. For example, ${e.a} @ ${e.b} = ${e.q}${e.a * e.b}.`;
+    const intro = `For numbers a and b where a is a multiple of b, “a join b” means the number made by writing (a ÷ b) and then (a × b) next to each other. For example, ${e.a} join ${e.b} = ${e.q}${e.a * e.b}.`;
     if (lv < 2) {
       const ans = op(x);
-      return { text: `${intro} What is ${x.a} @ ${x.b}?`, ans, distract: D(ans, [Number(`${x.a * x.b}${x.q}`), Number(`${x.q}${x.a + x.b}`), x.q + x.a * x.b]), explain: `${x.a} ÷ ${x.b} = ${x.q} and ${x.a} × ${x.b} = ${x.a * x.b}. Write them side by side: ${ans}.` };
+      return { text: `${intro} What is ${x.a} join ${x.b}?`, ans, distract: D(ans, [Number(`${x.a * x.b}${x.q}`), Number(`${x.q}${x.a + x.b}`), x.q + x.a * x.b]), explain: `${x.a} ÷ ${x.b} = ${x.q} and ${x.a} × ${x.b} = ${x.a * x.b}. Write them side by side: ${ans}.` };
     }
     const y = mk(), ans = op(x) + op(y);
-    return { text: `${intro} What is (${x.a} @ ${x.b}) + (${y.a} @ ${y.b})?`, ans, distract: D(ans, [op(x) + op(y) + 10, Number(`${x.q}${x.a * x.b}`) * 2, op(x) - op(y)]), explain: `${x.a} @ ${x.b} = ${op(x)} and ${y.a} @ ${y.b} = ${op(y)}. Their sum is ${ans}.` };
+    return { text: `${intro} What is (${x.a} join ${x.b}) + (${y.a} join ${y.b})?`, ans, distract: D(ans, [op(x) + op(y) + 10, Number(`${x.q}${x.a * x.b}`) * 2, op(x) - op(y)]), explain: `${x.a} join ${x.b} = ${op(x)} and ${y.a} join ${y.b} = ${op(y)}. Their sum is ${ans}.` };
   });
   add('1i', 1, (r, lv) => {
     const P = [11, 13, 17, 19, 23], Q = [5, 7, 11, 13];
