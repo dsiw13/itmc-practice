@@ -102,8 +102,8 @@
 
   function pageTopics() {
     const st = strength(), mk = mistakeCount();
-    $app.innerHTML = `<h1>Revision topics</h1><p class="muted">Each topic has a short theory summary, worked examples and self-marked exercises. Work through all ${ITMC.TOPICS.length} topics once.</p>
-      <div class="grid"><a class="card topic ${mk ? 'low' : 'none'}" href="#/itmc/mistakes"><div class="ti">🎯</div><div><b>My mistakes</b><div class="muted">Every question you got wrong or left blank</div><div class="muted small">${mk ? `${mk} question${mk === 1 ? '' : 's'} to practise` : 'Nothing saved yet'}</div></div></a>${ITMC.TOPICS.map((t) => `<a class="card topic ${level(st[t.id])}" href="#/itmc/topic/${t.id}"><div class="ti">${t.icon}</div><div><b>${t.id}. ${esc(t.name)}</b><div class="muted">${esc(t.en)}</div><div class="muted small">${st[t.id].n ? `${st[t.id].n} answered · ${Math.round((100 * st[t.id].ok) / st[t.id].n)}% correct` : 'Not started'}</div></div></a>`).join('')}</div>`;
+    $app.innerHTML = `<h1>Revision topics</h1><p class="muted">Each topic has a short theory summary, worked examples and self-marked exercises. Work through all ${ITMC.TOPICS.length} topics once. The cards at the top collect the questions you got wrong.</p>
+      <div class="grid">${(ITMC.MISTAKE_TOPICS || []).map((m) => `<a class="card topic low" href="#/itmc/mistakes/set:${m.key}"><div class="ti">${m.icon}</div><div><b>${esc(m.name)}</b><div class="muted">${esc(m.en)}</div><div class="muted small">${m.attempts.length} result${m.attempts.length === 1 ? '' : 's'} only</div></div></a>`).join('')}<a class="card topic ${mk ? 'low' : 'none'}" href="#/itmc/mistakes"><div class="ti">🎯</div><div><b>My mistakes</b><div class="muted">Every question you got wrong or left blank</div><div class="muted small">${mk ? `${mk} question${mk === 1 ? '' : 's'} to practise` : 'Nothing saved yet'}</div></div></a>${ITMC.TOPICS.map((t) => `<a class="card topic ${level(st[t.id])}" href="#/itmc/topic/${t.id}"><div class="ti">${t.icon}</div><div><b>${t.id}. ${esc(t.name)}</b><div class="muted">${esc(t.en)}</div><div class="muted small">${st[t.id].n ? `${st[t.id].n} answered · ${Math.round((100 * st[t.id].ok) / st[t.id].n)}% correct` : 'Not started'}</div></div></a>`).join('')}</div>`;
   }
 
   function samplesHtml(id) {
@@ -171,7 +171,9 @@
   const mistakeCount = () => mistakesOf(mine().filter((a) => a.qs && a.answers)).length;
 
   async function pageMistakes(arg) {
-    const ids = (arg || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const set = String(arg || '').slice(0, 4) === 'set:' ? ITMC.mistakeTopic(String(arg).slice(4)) : null;
+    if (String(arg || '').slice(0, 4) === 'set:' && !set) return (location.hash = '#/itmc/mistakes');
+    const ids = (set ? set.attempts : String(arg || '').split(',')).map((s) => String(s).trim()).filter(Boolean);
     let list = ids.length ? S.attempts.filter((a) => ids.includes(a.id)) : mine();
     if (ids.length) {
       const have = new Set(list.map((a) => a.id));
@@ -189,10 +191,11 @@
     const from = loaded.map((a) => { const e = ITMC.getExam(a.examId); return `<a href="#/itmc/review/${a.id}">${esc(e ? e.title : a.examId)}${a.ts ? ` · ${new Date(a.ts).toLocaleDateString('en-GB')}` : ''}</a>`; }).join(' · ');
     $app.innerHTML = `
       <p class="crumb"><a href="#/itmc/topics">← All topics</a></p>
-      <h1>🎯 My mistakes <small>Practise what went wrong</small></h1>
+      <h1>${set ? `${set.icon} ${esc(set.name)}` : '🎯 My mistakes'} <small>${set ? esc(set.en) : 'Practise what went wrong'}</small></h1>
       <section class="card">
         <p>${rows.length ? `<b>${rows.length}</b> question${rows.length === 1 ? '' : 's'} answered wrongly or left blank` : 'Nothing to practise — every question in these results is right. 🎉'}${ids.length ? '' : ', from every result of yours'}.</p>
         <p class="muted small">From: ${from || '—'}</p>
+        ${set && set.note ? `<p class="muted small">${esc(set.note)}</p>` : ''}
         ${rows.length ? `<div class="bars">${ITMC.TOPICS.filter((t) => byTopic[t.id]).map((t) => `<a class="bar low" href="#/itmc/topic/${t.id}"><span class="bar-l">${t.icon} ${t.id}. ${esc(t.name)}</span><span class="bar-t"><i style="width:${Math.round((100 * byTopic[t.id]) / rows.length)}%"></i></span><span class="bar-v">${byTopic[t.id]}</span></a>`).join('')}</div>
         <p class="muted small">Answer each one again and tap “Check answer”. The working is shown when you do, and the attempt counts towards that topic's bar. Tap a topic above to revise its theory first.</p>` : ''}
       </section>
