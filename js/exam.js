@@ -68,19 +68,24 @@
   /* Diagnostic blueprint: copy the exact topic-by-position structure of one real paper
      (Official 2019, Past papers 1-4 added 12 Dec, ITMC 2011-2025 added 14 Dec, ITMC 2025 National round added 17 Dec, ITMC 2024 Preliminary added 18 Dec), chosen at random per test. */
   ITMC.REAL_PLAN_KEYS = ['official2019', 'paper1', 'paper2', 'paper3', 'paper4', 'itmc2011', 'itmc2012', 'itmc2013', 'itmc2020', 'itmc2021', 'itmc2022', 'itmc2023', 'itmc2025', 'itmc2025nat', 'itmc2024pre'];
-  ITMC.realPlan = function (r) {
-    const P = ITMC.PAPERS || {}, keys = ITMC.REAL_PLAN_KEYS.filter((k) => (P[k] || []).length === 30);
-    if (!keys.length) return BLUEPRINTS.diag;
-    const key = r.pick(keys), qs = P[key];
+  /* The topic-by-question layout of one real paper, so a generated paper can follow it exactly. */
+  ITMC.planFrom = function (key) {
+    const qs = (ITMC.PAPERS || {})[key] || [];
+    if (qs.length !== 30) return null;
     const of = (a, b) => qs.filter((q) => q.no >= a && q.no <= b).sort((x, y) => x.no - y.no).map((q) => q.topic);
     const p3 = of(25, 29).map((t) => (t === 11 ? 8 : t)); // part 3 uses ordinary topics; 11 is reserved for the bonus
     return { p1: of(1, 12), p2: of(13, 24), p3, p4: [11], from: key };
+  };
+  ITMC.realPlan = function (r) {
+    const P = ITMC.PAPERS || {}, keys = ITMC.REAL_PLAN_KEYS.filter((k) => (P[k] || []).length === 30);
+    if (!keys.length) return BLUEPRINTS.diag;
+    return ITMC.planFrom(r.pick(keys)) || BLUEPRINTS.diag;
   };
 
   ITMC.buildExam = function (seed, bp, avoid, genPast) {
     const use = genPast ? { past: genPast, now: {} } : null;
     const r = ITMC.rng(seed);
-    const plan = bp === 'diag' ? ITMC.realPlan(r) : bp ? BLUEPRINTS[bp] : {
+    const plan = bp === 'diag' ? ITMC.realPlan(r) : typeof bp === 'string' && bp.slice(0, 5) === 'like:' ? ITMC.planFrom(bp.slice(5)) || BLUEPRINTS.diag : bp ? BLUEPRINTS[bp] : {
       p1: r.shuffle([1, 1, 2, 3, 9, 10, 5, 6, 4, 7, 8, 3]),
       p2: r.shuffle([2, 4, 5, 5, 6, 6, 7, 7, 8, 8, 3, 4]),
       p3: r.shuffle([2, 4, 5, 6, 7, 8, 3]).slice(0, 5),
@@ -132,6 +137,11 @@
     { id: 'itmc2022', added: '2026-12-14', title: 'ITMC 2022 (Grade 4)', desc: 'Real ITMC 2022 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2022', cutBasis: 'rule' },
     { id: 'itmc2023', added: '2026-12-14', title: 'ITMC 2023 (Grade 4)', desc: 'Real ITMC 2023 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2023', cutBasis: 'rule' },
     { id: 'itmc2025', added: '2026-12-14', title: 'ITMC 2025 (Grade 4)', desc: 'Real ITMC 2025 Grade 4 paper (29 questions + 1 bonus), with figures. Scored with the standard ITMC rules used in this app.', paper: 'itmc2025', cutBasis: 'rule' },
+    { id: 'mock7', added: '2026-12-19', title: 'Mock exam 7 (2025 National round pattern)', desc: 'Brand-new questions every attempt, laid out question by question like the ITMC 2025 National round paper: the same topic in the same place, the same 12 + 12 + 5 + bonus shape.', seed: 707, bp: 'like:itmc2025nat' },
+    { id: 'mock8', added: '2026-12-19', title: 'Mock exam 8 (2024 Preliminary pattern)', desc: 'Brand-new questions every attempt, laid out question by question like the ITMC 2024 Preliminary paper: the same topic in the same place, the same 12 + 12 + 5 + bonus shape.', seed: 808, bp: 'like:itmc2024pre' },
+    { id: 'mock9', added: '2026-12-19', title: 'Mock exam 9 (2025 National round pattern)', desc: 'Brand-new questions every attempt, laid out question by question like the ITMC 2025 National round paper: the same topic in the same place, the same 12 + 12 + 5 + bonus shape.', seed: 909, bp: 'like:itmc2025nat' },
+    { id: 'mock10', added: '2026-12-19', title: 'Mock exam 10 (2024 Preliminary pattern)', desc: 'Brand-new questions every attempt, laid out question by question like the ITMC 2024 Preliminary paper: the same topic in the same place, the same 12 + 12 + 5 + bonus shape.', seed: 1010, bp: 'like:itmc2024pre' },
+    { id: 'mock11', added: '2026-12-19', title: 'Mock exam 11 (2025 National round pattern)', desc: 'Brand-new questions every attempt, laid out question by question like the ITMC 2025 National round paper: the same topic in the same place, the same 12 + 12 + 5 + bonus shape.', seed: 1111, bp: 'like:itmc2025nat' },
     { id: 'itmc2024pre', added: '2026-12-18', title: 'ITMC 2024 Preliminary round (Grade 4)', desc: 'The real ITMC 2024 Preliminary Round Grade 4 paper (29 questions + 1 bonus) from the CodeMath.vn collection, with figures. Answers and worked explanations added for this app; three printing mistakes in the source are corrected and flagged in the explanations. Scored with the standard ITMC rules.', paper: 'itmc2024pre', cutBasis: 'rule' },
     { id: 'comp01', added: '2026-12-17', title: 'Compilation paper 01 (2018 Pre-NE)', desc: 'Paper \u0110\u1ec0 S\u1ed0 01 of the \u201cT\u1ed5ng h\u1ee3p \u0111\u1ec1 thi ITMC kh\u1ed1i 4\u201d collection: the 2018 Preliminary National Examination. Same questions as Past paper 1, offered again as a separate sitting so a fresh attempt can be scored on its own.', paper: 'paper1', cutBasis: 'rule' },
     { id: 'comp02', added: '2026-12-17', title: 'Compilation paper 02', desc: 'Paper \u0110\u1ec0 S\u1ed0 02 of the \u201cT\u1ed5ng h\u1ee3p \u0111\u1ec1 thi ITMC kh\u1ed1i 4\u201d collection. Same questions as Past paper 2, offered again as a separate sitting so a fresh attempt can be scored on its own.', paper: 'paper2', cutBasis: 'rule' },
