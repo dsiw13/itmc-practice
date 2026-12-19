@@ -49,8 +49,8 @@
   function strength() {
     const t = {};
     ITMC.TOPICS.forEach((x) => (t[x.id] = { ok: 0, n: 0 }));
-    mine().forEach((a) => Object.entries(a.byTopic || {}).forEach(([k, v]) => { t[k].ok += v.ok; t[k].n += v.n; }));
-    Object.entries(S.practice).forEach(([k, v]) => { t[k].ok += v.ok; t[k].n += v.n; });
+    mine().forEach((a) => Object.entries(a.byTopic || {}).forEach(([k, v]) => { if (t[k]) { t[k].ok += v.ok; t[k].n += v.n; } }));
+    Object.entries(S.practice).forEach(([k, v]) => { if (t[k]) { t[k].ok += v.ok; t[k].n += v.n; } });
     return t;
   }
   const level = (v) => (v.n === 0 ? 'none' : v.ok / v.n >= 0.75 ? 'good' : v.ok / v.n >= 0.5 ? 'mid' : 'low');
@@ -101,9 +101,9 @@
   }
 
   function pageTopics() {
-    const st = strength();
+    const st = strength(), mk = mistakeCount();
     $app.innerHTML = `<h1>Revision topics</h1><p class="muted">Each topic has a short theory summary, worked examples and self-marked exercises. Work through all ${ITMC.TOPICS.length} topics once.</p>
-      <div class="grid">${ITMC.TOPICS.map((t) => `<a class="card topic ${level(st[t.id])}" href="#/itmc/topic/${t.id}"><div class="ti">${t.icon}</div><div><b>${t.id}. ${esc(t.name)}</b><div class="muted">${esc(t.en)}</div><div class="muted small">${st[t.id].n ? `${st[t.id].n} answered · ${Math.round((100 * st[t.id].ok) / st[t.id].n)}% correct` : 'Not started'}</div></div></a>`).join('')}</div>`;
+      <div class="grid"><a class="card topic ${mk ? 'low' : 'none'}" href="#/itmc/mistakes"><div class="ti">🎯</div><div><b>My mistakes</b><div class="muted">Every question you got wrong or left blank</div><div class="muted small">${mk ? `${mk} question${mk === 1 ? '' : 's'} to practise` : 'Nothing saved yet'}</div></div></a>${ITMC.TOPICS.map((t) => `<a class="card topic ${level(st[t.id])}" href="#/itmc/topic/${t.id}"><div class="ti">${t.icon}</div><div><b>${t.id}. ${esc(t.name)}</b><div class="muted">${esc(t.en)}</div><div class="muted small">${st[t.id].n ? `${st[t.id].n} answered · ${Math.round((100 * st[t.id].ok) / st[t.id].n)}% correct` : 'Not started'}</div></div></a>`).join('')}</div>`;
   }
 
   function samplesHtml(id) {
@@ -141,6 +141,79 @@
     };
     $app.querySelector('#newset').addEventListener('click', () => { round++; draw(); window.scrollTo({ top: $app.querySelector('#qs').offsetTop - 80, behavior: 'smooth' }); });
     draw();
+  }
+
+  /* ---------- custom topic: my mistakes ---------- */
+  /* Every question answered wrongly or left blank in the student's own results, gathered for
+     practice. #/itmc/mistakes takes them from every result; #/itmc/mistakes/<id>,<id> only from
+     the results named. A result keeps its own copy of the questions, so nothing is regenerated. */
+  async function loadAttempt(a) {
+    if (a.qs && a.answers) { ITMC.remark(a); return a; }
+    if (!store.enabled()) return null;
+    try { const full = await store.get(a.id); if (full) { Object.assign(a, full); ITMC.remark(a); } } catch (e) { return null; }
+    return a.qs && a.answers ? a : null;
+  }
+  function mistakesOf(list) {
+    const out = [], seen = new Set();
+    list.forEach((a) => {
+      const exam = ITMC.getExam(a.examId);
+      (a.qs || []).slice().sort((x, y) => x.no - y.no).forEach((q) => {
+        const v = (a.answers || {})[q.id];
+        if (ITMC.isCorrect(q, v)) return;
+        const k = q.text.trim() + '|' + q.ans;
+        if (seen.has(k)) return;
+        seen.add(k);
+        out.push({ q, given: v, at: a, exam });
+      });
+    });
+    return out;
+  }
+  const mistakeCount = () => mistakesOf(mine().filter((a) => a.qs && a.answers)).length;
+
+  async function pageMistakes(arg) {
+    const ids = (arg || '').split(',').map((s) => s.trim()).filter(Boolean);
+    let list = ids.length ? S.attempts.filter((a) => ids.includes(a.id)) : mine();
+    if (ids.length) {
+      const have = new Set(list.map((a) => a.id));
+      ids.forEach((id) => { if (!have.has(id)) list.push({ id }); });   // a result this browser has not seen yet
+    }
+    if (!list.length) {
+      $app.innerHTML = '<p class="crumb"><a href="#/itmc/topics">← All topics</a></p><p class="card">No results yet. <a href="#/itmc/exams">Sit a paper</a> first, then every question you get wrong lands here.</p>';
+      return;
+    }
+    $app.innerHTML = '<p class="card">Collecting the questions you got wrong…</p>';
+    const loaded = (await Promise.all(list.map(loadAttempt))).filter(Boolean);
+    const rows = mistakesOf(loaded);
+    const byTopic = {};
+    rows.forEach((x) => { byTopic[x.q.topic] = (byTopic[x.q.topic] || 0) + 1; });
+    const from = loaded.map((a) => { const e = ITMC.getExam(a.examId); return `<a href="#/itmc/review/${a.id}">${esc(e ? e.title : a.examId)}${a.ts ? ` · ${new Date(a.ts).toLocaleDateString('en-GB')}` : ''}</a>`; }).join(' · ');
+    $app.innerHTML = `
+      <p class="crumb"><a href="#/itmc/topics">← All topics</a></p>
+      <h1>🎯 My mistakes <small>Practise what went wrong</small></h1>
+      <section class="card">
+        <p>${rows.length ? `<b>${rows.length}</b> question${rows.length === 1 ? '' : 's'} answered wrongly or left blank` : 'Nothing to practise — every question in these results is right. 🎉'}${ids.length ? '' : ', from every result of yours'}.</p>
+        <p class="muted small">From: ${from || '—'}</p>
+        ${rows.length ? `<div class="bars">${ITMC.TOPICS.filter((t) => byTopic[t.id]).map((t) => `<a class="bar low" href="#/itmc/topic/${t.id}"><span class="bar-l">${t.icon} ${t.id}. ${esc(t.name)}</span><span class="bar-t"><i style="width:${Math.round((100 * byTopic[t.id]) / rows.length)}%"></i></span><span class="bar-v">${byTopic[t.id]}</span></a>`).join('')}</div>
+        <p class="muted small">Answer each one again and tap “Check answer”. The working is shown when you do, and the attempt counts towards that topic's bar. Tap a topic above to revise its theory first.</p>` : ''}
+      </section>
+      <div id="qs"></div>`;
+    const box = $app.querySelector('#qs');
+    const counted = new Set();
+    rows.forEach((x, i) => {
+      const q = Object.assign({}, x.q, { id: 'mk' + i + '-' + x.q.id });   // a fresh id per card, so option groups stay apart
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<p class="muted small">${esc(x.exam ? x.exam.title : x.at.examId)} · Q${x.q.no} · you ${ITMC.isBlank(x.given) ? 'left this blank' : `answered ${esc(ITMC.showAnswer(x.q, x.given))}`}</p>`;
+      box.appendChild(wrap);
+      const el = document.createElement('itmc-question');
+      box.appendChild(el);
+      el.setup({ q, mode: 'practice', badge: q.type === 'fill' ? 'Fill-in' : 'Multiple choice', onChange: (v, revealed) => {
+        if (!revealed || counted.has(q.id)) return;
+        counted.add(q.id);
+        const p = (S.practice[q.topic] = S.practice[q.topic] || { ok: 0, n: 0 });
+        p.n++; if (ITMC.isCorrect(q, v)) p.ok++;
+        save();
+      } });
+    });
   }
 
   function pageExams() {
@@ -380,7 +453,7 @@
         <p>${exam.cutBasis === 'rule' ? '' : medal ? `Equivalent to a <b>${medal[1]}</b> award at the 2025–2026 cut-offs.` : 'Below the Merit cut-off (62 points) of 2025–2026.'} Time used: ${mmss(at.used || 0)}${at.timed ? '' : ' (untimed)'}.</p>
         <table class="rules"><thead><tr><th>Part</th><th>Score</th><th>Maximum</th></tr></thead><tbody>${[1, 2, 3, 4].map((k) => `<tr><td>${ITMC.PARTS[k].name}</td><td>${fmt(at.parts[k])}</td><td>${[48, 72, 35, 20][k - 1]}</td></tr>`).join('')}</tbody></table>
         <h3>By topic</h3><div class="bars">${ITMC.TOPICS.filter((t) => at.byTopic[t.id]).map((t) => { const v = at.byTopic[t.id], p = Math.round((100 * v.ok) / v.n); return `<a class="bar ${level(v)}" href="#/itmc/topic/${t.id}"><span class="bar-l">${t.icon} ${t.id}. ${esc(t.name)}</span><span class="bar-t"><i style="width:${p}%"></i></span><span class="bar-v">${v.ok}/${v.n}</span></a>`; }).join('')}</div>
-        <p><a class="btn" href="#/itmc/exam/${exam.id}">Retake this paper</a> <button class="btn" id="cplink">🔗 Copy test link</button> <a class="btn" href="#/itmc/topics">Revise topics</a></p></section>
+        <p><a class="btn" href="#/itmc/exam/${exam.id}">Retake this paper</a> ${bad.length ? `<a class="btn primary" href="#/itmc/mistakes/${at.id}">🎯 Practise these ${bad.length} mistakes</a>` : ''} <button class="btn" id="cplink">🔗 Copy test link</button> <a class="btn" href="#/itmc/topics">Revise topics</a></p></section>
       ${medalSection(at)}
       ${compareSection(at, exam)}
       <section class="card"><h2>Question-by-question</h2><div class="tbl-wrap"><table class="rules qtable"><thead><tr><th>#</th><th>Topic</th><th>Your answer</th><th>Correct answer</th><th>Result</th><th>Score</th></tr></thead><tbody>${qs.map((q) => { const v = at.answers[q.id], r = ITMC.qResult(q, v); return `<tr class="r-${r.status}"><td>${q.no}</td><td>${esc(topicName(q.topic))}</td><td>${esc(ITMC.showAnswer(q, v))}</td><td>${esc(ITMC.showCorrect(q))}</td><td>${r.status === 'correct' ? '✅ Correct' : r.status === 'wrong' ? '❌ Wrong' : '⚪ Blank'}</td><td>${r.pts > 0 ? '+' : ''}${fmt(r.pts)} / ${r.max}</td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="5"><b>Overall score</b></td><td><b>${fmt(at.score)} / ${ITMC.MAX_SCORE}</b></td></tr></tfoot></table></div>${breakdown(qs, at)}</section>
@@ -634,7 +707,7 @@
       if (isAdm && navEl && !pl) { pl = document.createElement('a'); pl.href = '#/itmc/performance'; pl.dataset.nav = 'performance'; pl.textContent = 'Performance'; navEl.appendChild(pl); }
       if (!isAdm && pl) pl.remove();
     }
-    document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ '': 'home', topics: 'topics', topic: 'topics', exams: 'exams', review: 'exams', glossary: 'glossary', history: 'history', performance: 'performance', preview: 'exams', exam: arg === 'diag' ? 'diag' : 'exams' }[page || ''] || 'home')));
+    document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === ({ '': 'home', topics: 'topics', topic: 'topics', mistakes: 'topics', exams: 'exams', review: 'exams', glossary: 'glossary', history: 'history', performance: 'performance', preview: 'exams', exam: arg === 'diag' ? 'diag' : 'exams' }[page || ''] || 'home')));
     if (page === 'topics') pageTopics();
     else if (page === 'topic') pageTopic(arg);
     else if (page === 'exams') pageExams();
@@ -645,6 +718,7 @@
     else if (page === 'preview') pagePreview(arg);
     else if (page === 'exam') pageExam(arg);
     else if (page === 'review') pageReview(arg);
+    else if (page === 'mistakes') pageMistakes(arg);
     else pageHome();
   }
   window.addEventListener('hashchange', route);
